@@ -1,0 +1,32 @@
+<div class="extra-network-control" role="{tabname}_{extra_networks_tabname}" hidden>
+    <input 
+        id="{tabname}_{extra_networks_tabname}_search"
+        class="extra-network-control-search"
+        type="search"
+        placeholder="Filter files">
+    <select
+        id="{tabname}_{extra_networks_tabname}_sort"
+        class="extra-network-control-sort" 
+        onchange="applyExtraNetworkSort('{tabname}_{extra_networks_tabname}')">
+        <option>Default</option>
+        <option>Created</option>
+        <option>Modified</option>
+        <option>Name</option>
+        <option>Path</option>
+        <option>Size</option>
+    </select>
+    <label
+        id="{tabname}_{extra_networks_tabname}_sort_dir"
+        class="extra-network-control-sort-dir"
+        title="Sort direction"
+        onclick="extraNetworksControlSortDirClick(event, '{tabname}', '{extra_networks_tabname}')">
+        <i></i>
+    </label>
+    <label for="{tabname}_{extra_networks_tabname}_refresh_internal"
+        class="extra-network-control-refresh"
+        title="Refresh page">
+        <i></i>
+    </div>
+</div>
+<div class="extra-network-subdirs">{subdirs_html}</div>
+<div class='extra-network-cards'>{items_html}</div>

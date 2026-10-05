@@ -167,6 +167,10 @@ let re_extranet_g = /<([^:^>]+:[^:]+):[\d.]+>/g
 let re_extranet_neg = /\(([^:^>]+:[\d.]+)\)/
 let re_extranet_g_neg = /\(([^:^>]+:[\d.]+)\)/g
 
+// Card/file names may contain regex metacharacters, so escape before
+// building a RegExp out of them.
+const escapeRegExp = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
 function tryToRemoveExtraNetworkFromPrompt(textarea, text, isNeg) {
     let m = text.match(isNeg ? re_extranet_neg : re_extranet)
     let extraTextSep = opts.extra_networks_add_text_separator
@@ -194,7 +198,7 @@ function tryToRemoveExtraNetworkFromPrompt(textarea, text, isNeg) {
             }
         }
     } else {
-        newValue = textarea.value.replaceAll(new RegExp(`((?:${extraTextSep})?${text})`, "g"), "");
+        newValue = textarea.value.replaceAll(new RegExp(`((?:${escapeRegExp(extraTextSep)})?${escapeRegExp(text)})`, "g"), "");
         replaced = (newValue != textarea.value)
     }
 
@@ -342,10 +346,6 @@ function extraNetworksShowMetadata(text) {
     }
 
     popup(createElement('pre', 'popup-metadata', { textContent: text }))
-}
-
-function requestGet(url, data, handler, errorHandler) {
-    request(url, data, handler, errorHandler, 'GET')
 }
 
 function extraNetworksRequestMetadata(event, page) {

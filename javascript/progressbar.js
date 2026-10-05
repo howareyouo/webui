@@ -27,6 +27,10 @@ function request(url, data, handler, errorHandler, method = 'POST') {
     xhr.send(method === 'POST' ? JSON.stringify(data) : null)
 }
 
+function requestGet(url, data, handler, errorHandler) {
+    request(url, data, handler, errorHandler, 'GET')
+}
+
 function pad2(x) {
     return x < 10 ? '0' + x : x;
 }
@@ -92,8 +96,8 @@ function requestProgress(id_task, progressContainer, gallery, atEnd, onProgress,
         livePreview = createElement('div', 'live-preview', gallery)
     }
 
-    function removeProgressBar(completed) {
-        setTitle('', completed)
+    function removeProgressBar() {
+        setTitle('')
         progressContainer.removeChild(progress)
         gallery && gallery.removeChild(livePreview)
         atEnd()
@@ -105,7 +109,7 @@ function requestProgress(id_task, progressContainer, gallery, atEnd, onProgress,
             if (res.completed) {
                 bar.style.width = '100%'
                 bar.innerText = doneText
-                setTimeout(removeProgressBar, 777, 1)
+                setTimeout(removeProgressBar, 777)
                 notifyProgressChange(100, doneText)
                 return
             }

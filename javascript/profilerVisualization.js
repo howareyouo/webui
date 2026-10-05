@@ -57,7 +57,7 @@ function createVisualizationTable(data, cutoff = 0, sort = "") {
     cols[0].colSpan = maxLength;
 
     function arraysEqual(a, b) {
-        return !(a < b || b < a);
+        return a.length === b.length && a.every((v, i) => v === b[i]);
     }
 
     var addLevel = function(level, parent, hide) {
@@ -69,7 +69,9 @@ function createVisualizationTable(data, cutoff = 0, sort = "") {
                 return b.value - a.value;
             });
         } else {
-            matching = matching.sort();
+            matching = matching.sort(function(a, b) {
+                return a.key.localeCompare(b.key);
+            });
         }
         var othersTime = 0;
         var othersList = [];

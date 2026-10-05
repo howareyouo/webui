@@ -2,10 +2,11 @@
 
 let txt2img_gallery, img2img_gallery, modal = undefined;
 onAfterUiUpdate(function() {
-    if (!txt2img_gallery) {
+    // Re-attach when gradio has replaced the gallery element since the last attach.
+    if (!txt2img_gallery?.isConnected) {
         txt2img_gallery = attachGalleryListeners("txt2img");
     }
-    if (!img2img_gallery) {
+    if (!img2img_gallery?.isConnected) {
         img2img_gallery = attachGalleryListeners("img2img");
     }
     if (!modal) {
@@ -16,7 +17,7 @@ onAfterUiUpdate(function() {
 
 let modalObserver = new MutationObserver(function(mutations) {
     mutations.forEach(function(mutationRecord) {
-        let selectedTab = $('#tabs div button.selected')?.innerText;
+        let selectedTab = $('#tabs div button.selected')?.textContent.trim();
         if (mutationRecord.target.style.display === 'none' && (selectedTab === 'txt2img' || selectedTab === 'img2img')) {
             _(selectedTab + "_generation_info_button")?.click();
         }
@@ -27,7 +28,7 @@ function attachGalleryListeners(tab_name) {
     var gallery = $('#' + tab_name + '_gallery');
     gallery?.addEventListener('click', () => _(tab_name + "_generation_info_button").click());
     gallery?.addEventListener('keydown', (e) => {
-        if (e.keyCode == 37 || e.keyCode == 39) { // left or right arrow
+        if (e.key == 'ArrowLeft' || e.key == 'ArrowRight') { // left or right arrow
             _(tab_name + "_generation_info_button").click();
         }
     });

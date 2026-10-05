@@ -21,10 +21,9 @@ function imageMaskResize() {
     const h = previewImage.height;
     const nw = previewImage.naturalWidth;
     const nh = previewImage.naturalHeight;
-    const portrait = nh > nw;
-
-    const wW = Math.min(w, portrait ? h / nh * nw : w / nw * nw);
-    const wH = Math.min(h, portrait ? h / nh * nh : w / nw * nh);
+    const scale = Math.min(w / nw, h / nh);
+    const wW = nw * scale;
+    const wH = nh * scale;
 
     wrapper.style.width = `${wW}px`;
     wrapper.style.height = `${wH}px`;

@@ -1,10 +1,10 @@
 // A full size 'lightbox' preview modal shown when left clicking on gallery previews
 function closeModal() {
-    _("lightbox").hidden = 1
+    $("#lightbox").hidden = 1
 }
 
 function toggleModal() {
-    if (_("lightbox").hidden)
+    if ($("#lightbox").hidden)
         showModal(0, $('.gradio-gallery img')?.src)
     else
         closeModal()
@@ -15,20 +15,18 @@ function showModal(evt, src) {
         evt.stopPropagation();
         src = (evt.target || evt.srcElement).src
     }
-    const modalImage = _("modalImage");
-    const lb = _("lightbox");
+    const modalImage = $("#modalImage");
+    const lb = $("#lightbox");
     modalImage.src = src
     modalZoomSet(modalImage, opts.js_modal_lightbox_initially_zoomed)
-    if (modalImage.hidden) {
-        lb.style.setProperty('background-image', 'url(' + modalImage.src + ')');
-    }
+    updateModalTileBackground()
     lb.hidden = 0
     lb.focus();
 
     /* show the save button in modal only on txt2img or img2img tabs
-    const tabTxt2Img = _("tab_txt2img");
-    const tabImg2Img = _("tab_img2img");
-    _("modal_save").style.display = (tabTxt2Img.style.display != "none" || tabImg2Img.style.display != "none") ? "inline" : "none"
+    const tabTxt2Img = $("#tab_txt2img");
+    const tabImg2Img = $("#tab_img2img");
+    $("#modal_save").style.display = (tabTxt2Img.style.display != "none" || tabImg2Img.style.display != "none") ? "inline" : "none"
     */
 }
 
@@ -36,8 +34,16 @@ function negmod(n, m) {
     return ((n % m) + m) % m;
 }
 
+// Refresh the tiling background while tile mode (modalImage hidden) is active.
+function updateModalTileBackground() {
+    const modalImage = $("#modalImage");
+    if (modalImage.hidden) {
+        $("#lightbox").style.setProperty('background-image', `url(${modalImage.src})`);
+    }
+}
+
 function updateOnBackgroundChange() {
-    const modalImage = _("modalImage");
+    const modalImage = $("#modalImage");
     if (modalImage && modalImage.offsetParent) {
         let currentButton = selected_gallery_button();
         let preview = $$('.live-preview > img');
@@ -46,10 +52,7 @@ function updateOnBackgroundChange() {
             modalImage.src = preview[preview.length - 1].src;
         } else if (currentButton?.children?.length && modalImage.src != currentButton.children[0].src) {
             modalImage.src = currentButton.children[0].src;
-            if (modalImage.hidden) {
-                const modal = _("lightbox");
-                modal.style.setProperty('background-image', `url(${modalImage.src})`);
-            }
+            updateModalTileBackground();
         }
     }
 }
@@ -64,11 +67,9 @@ function modalImageSwitch(offset) {
             var nextButton = galleryButtons[negmod((result + offset), galleryButtons.length)];
             nextButton.click();
             const modalImage = gradioApp().getElementById("modalImage");
-            const modal = _("lightbox");
+            const modal = $("#lightbox");
             modalImage.src = nextButton.children[0].src;
-            if (modalImage.style.display === 'none') {
-                modal.style.setProperty('background-image', `url(${modalImage.src})`);
-            }
+            updateModalTileBackground();
             setTimeout(function() {
                 modal.focus();
             }, 10);
@@ -77,12 +78,12 @@ function modalImageSwitch(offset) {
 }
 
 function saveImage() {
-    const tabTxt2Img = _("tab_txt2img");
-    const tabImg2Img = _("tab_img2img");
+    const tabTxt2Img = $("#tab_txt2img");
+    const tabImg2Img = $("#tab_img2img");
     if (tabTxt2Img.style.display != "none") {
-        _("save_txt2img").click();
+        $("#save_txt2img").click();
     } else if (tabImg2Img.style.display != "none") {
-        _("save_img2img").click();
+        $("#save_img2img").click();
     } else {
         console.error("missing implementation for saving modal of this type");
     }
@@ -104,6 +105,7 @@ function modalPrevImage(event) {
 }
 
 function modalKeyHandler(event) {
+    if (event.ctrlKey || event.metaKey || event.altKey) return
     switch (event.key) {
     case "s":
         saveImage()
@@ -143,14 +145,14 @@ function modalZoomSet(modalImage, enable) {
 }
 
 function modalZoomToggle(event) {
-    var modalImage = _("modalImage");
+    var modalImage = $("#modalImage");
     modalZoomSet(modalImage, !modalImage.classList.contains('modalImageFullscreen'));
     event.stopPropagation();
 }
 
 function modalTileImageToggle(event) {
-    const modalImage = _("modalImage");
-    const modal = _("lightbox");
+    const modalImage = $("#modalImage");
+    const modal = $("#lightbox");
     modalImage.hidden = !modalImage.hidden
     // hidden means tiling
     modal.style.setProperty('background-image', modalImage.hidden ? 'none' : `url(${modalImage.src})`)
@@ -193,7 +195,14 @@ document.addEventListener("DOMContentLoaded", function() {
         .on('click', modalNextImage, true);    
     */
 
-    createElement('img', '', {id: 'modalImage'}, modal)
+    const modalImage = createElement('img', '', {id: 'modalImage'}, modal)
+    // Listener lives on the element instead of the window so the non-passive
+    // wheel handler (needed for doGenerate's preventDefault) doesn't slow
+    // down scrolling over the rest of the page.
+    modalImage.on('wheel', e => {
+        toggleSeed(e.deltaY < 0)
+        doGenerate(e)
+    }, {passive: false})
 
     modalProgress = createElement('div', 'modal-progress', modal)
     modalProgressBar = createElement('div', 'progress-bar', modalProgress)

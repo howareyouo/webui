@@ -4,19 +4,19 @@ function isValidImageList(files) {
     return files && files?.length === 1 && ['image/png', 'image/gif', 'image/jpeg'].includes(files[0].type);
 }
 
+function setFileInputFiles(input, files) {
+    if (!input) return;
+    input.files = files;
+    input.dispatchEvent(new Event('change'));
+}
+
 function dropReplaceImage(imgWrap, files) {
     if (!isValidImageList(files)) {
         return;
     }
 
     imgWrap.querySelector('.modify-upload button + button, .touch-none + div button + button')?.click();
-    const callback = () => {
-        const fileInput = imgWrap.querySelector('input[type="file"]');
-        if (fileInput) {
-            fileInput.files = files;
-            fileInput.dispatchEvent(new Event('change'));
-        }
-    };
+    const callback = () => setFileInputFiles(imgWrap.querySelector('input[type="file"]'), files);
 
     if (imgWrap.closest('#pnginfo_image')) {
         // special treatment for PNG Info tab, wait for fetch request to finish
@@ -89,10 +89,9 @@ window.document.addEventListener('drop', async e => {
 
         const imgParent = gradioApp().getElementById(prompt_image_target);
         const files = e.dataTransfer.files;
-        const fileInput = imgParent.querySelector('input[type="file"]');
+        const fileInput = imgParent?.querySelector('input[type="file"]');
         if (eventHasFiles(e) && fileInput) {
-            fileInput.files = files;
-            fileInput.dispatchEvent(new Event('change'));
+            setFileInputFiles(fileInput, files);
         } else if (url) {
             try {
                 const request = await fetch(url);
@@ -102,8 +101,7 @@ window.document.addEventListener('drop', async e => {
                 }
                 const data = new DataTransfer();
                 data.items.add(new File([await request.blob()], 'image.png'));
-                fileInput.files = data.files;
-                fileInput.dispatchEvent(new Event('change'));
+                setFileInputFiles(fileInput, data.files);
             } catch (error) {
                 console.error('Error fetching URL:', url, error);
                 return;

@@ -20,14 +20,14 @@ function debounce(func, timeout = 150) {
 /**
  * Get the currently selected top-level UI tab button (e.g. the button that says "Extras").
  */
-function get_uiCurrentTab() {
+function getUICurrentTab() {
     return $('#tabs > .tab-nav .selected')
 }
 
 /**
  * Get the first currently visible top-level UI tab content (e.g. the div hosting the "txt2img" UI).
  */
-function get_uiCurrentTabContent() {
+function getUICurrentTabContent() {
     return $('#tabs > .tabitem[style$="block;"]')
 }
 
@@ -130,7 +130,7 @@ document.on("DOMContentLoaded", function() {
     let mutationObserver = new MutationObserver(function (m) {
         executeCallbacks(uiUpdateCallbacks, m)
         scheduleAfterUiUpdateCallbacks()
-        let newTab = get_uiCurrentTab()?.innerText
+        let newTab = getUICurrentTab()?.textContent.trim()
         if (newTab && (newTab !== uiCurrentTab)) {
             uiCurrentTab = newTab
             executeCallbacks(uiTabChangeCallbacks)
@@ -262,8 +262,10 @@ on('keydown', e => {
             genable && toggleHr()
             break
         case 'KeyG':
+            // fall through: G = enable hires fix, then reuse seed + generate
             genable && toggleHr(1)
         case 'KeyC':
+            // fall through: C = reuse seed, then generate
             genable && toggleSeed(1)
         case 'KeyZ':
         case 'KeyX':
@@ -301,10 +303,3 @@ on("auxclick", e => {
             toggleModal()
     }
 }, true)
-
-on('wheel', e => {
-    if (e.target.id == 'modalImage') {
-        toggleSeed(e.deltaY < 0)
-        doGenerate(e)
-    }
-}, {passive: false})

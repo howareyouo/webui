@@ -288,10 +288,7 @@ def create_ui():
                 scripts.scripts_txt2img.prepare_ui()
 
                 for category in ordered_ui_categories():
-                    if category == "prompt":
-                        toprow.create_inline_toprow_prompts()
-
-                    elif category == "dimensions":
+                    if category == "dimensions":
                         with FormRow():
                             with gr.Column(elem_id="txt2img_column_size", scale=4):
                                 width = gr.Slider(minimum=64, maximum=1024, step=8, label="Width", value=512, elem_id="txt2img_width")
@@ -537,9 +534,6 @@ def create_ui():
                 scripts.scripts_img2img.prepare_ui()
 
                 for category in ordered_ui_categories():
-                    if category == "prompt":
-                        toprow.create_inline_toprow_prompts()
-
                     if category == "image":
                         with gr.Tabs(elem_id="mode_img2img"):
                             img2img_selected_tab = gr.Number(value=0, visible=False)

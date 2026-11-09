@@ -49,6 +49,7 @@ class Toprow:
                 self.create_classic_toprow()
         else:
             self.create_submit_box()
+            self.create_compact_toprow()
 
     def create_classic_toprow(self):
         self.create_prompts()
@@ -60,10 +61,10 @@ class Toprow:
 
             self.create_styles_ui()
 
-    def create_inline_toprow_prompts(self):
-        if not self.is_compact:
-            return
-
+    def create_compact_toprow(self):
+        """Compact layout used to build prompt/tools/styles lazily from ui.py, which crashed whenever a script
+        dropped the "prompt" category from ordered_ui_categories(). ui.py reads ui_styles and prompt as soon as
+        Toprow exists, so everything it depends on has to be built here."""
         self.create_prompts()
 
         with gr.Row(elem_classes=["toprow-compact-stylerow"]):

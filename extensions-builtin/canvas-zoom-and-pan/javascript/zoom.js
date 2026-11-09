@@ -452,7 +452,6 @@ onUiLoaded(async() => {
 
         // Adjust the brush size based on the deltaY value from a mouse wheel event
         function adjustBrushSize(
-            elemId,
             deltaY,
             withoutValue = false,
             percentage = 5
@@ -698,8 +697,8 @@ onUiLoaded(async() => {
                 [hotkeysConfig.canvas_hotkey_reset]: resetZoom,
                 [hotkeysConfig.canvas_hotkey_overlap]: toggleOverlap,
                 [hotkeysConfig.canvas_hotkey_fullscreen]: fitToScreen,
-                [hotkeysConfig.canvas_hotkey_shrink_brush]: () => adjustBrushSize(elemId, 10),
-                [hotkeysConfig.canvas_hotkey_grow_brush]: () => adjustBrushSize(elemId, -10)
+                [hotkeysConfig.canvas_hotkey_shrink_brush]: () => adjustBrushSize(10),
+                [hotkeysConfig.canvas_hotkey_grow_brush]: () => adjustBrushSize(-10)
             };
 
             const action = hotkeyActions[event.code];
@@ -814,7 +813,7 @@ onUiLoaded(async() => {
                 }
 
                 // Increase or decrease brush size based on scroll direction
-                adjustBrushSize(elemId, e.deltaY);
+                adjustBrushSize(e.deltaY);
             }
         });
 
@@ -948,8 +947,7 @@ onUiLoaded(async() => {
         const mainEl = document.querySelector(id);
         if (id.toLocaleLowerCase() === "none") {
             for (const elementID of elementIDs) {
-                const el = await waitForElement(elementID);
-                if (!el) break;
+                await waitForElement(elementID);
                 applyZoomAndPan(elementID);
             }
             return;
@@ -958,8 +956,7 @@ onUiLoaded(async() => {
         if (!mainEl) return;
         mainEl.addEventListener("click", async() => {
             for (const elementID of elementIDs) {
-                const el = await waitForElement(elementID);
-                if (!el) break;
+                await waitForElement(elementID);
                 applyZoomAndPan(elementID);
             }
         }, {once: true});

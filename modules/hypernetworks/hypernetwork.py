@@ -175,40 +175,38 @@ class Hypernetwork:
             )
         self.eval()
 
+    def _modules(self):
+        return (layer for layers in self.layers.values() for layer in layers)
+
     def weights(self):
         res = []
-        for layers in self.layers.values():
-            for layer in layers:
-                res += layer.parameters()
+        for layer in self._modules():
+            res += layer.parameters()
         return res
 
     def train(self, mode=True):
-        for layers in self.layers.values():
-            for layer in layers:
-                layer.train(mode=mode)
-                for param in layer.parameters():
-                    param.requires_grad = mode
+        for layer in self._modules():
+            layer.train(mode=mode)
+            for param in layer.parameters():
+                param.requires_grad = mode
 
     def to(self, device):
-        for layers in self.layers.values():
-            for layer in layers:
-                layer.to(device)
+        for layer in self._modules():
+            layer.to(device)
 
         return self
 
     def set_multiplier(self, multiplier):
-        for layers in self.layers.values():
-            for layer in layers:
-                layer.multiplier = multiplier
+        for layer in self._modules():
+            layer.multiplier = multiplier
 
         return self
 
     def eval(self):
-        for layers in self.layers.values():
-            for layer in layers:
-                layer.eval()
-                for param in layer.parameters():
-                    param.requires_grad = False
+        for layer in self._modules():
+            layer.eval()
+            for param in layer.parameters():
+                param.requires_grad = False
 
     def save(self, filename):
         state_dict = {}

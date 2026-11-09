@@ -171,20 +171,6 @@ let modalProgress, modalProgressBar
 document.addEventListener("DOMContentLoaded", function() {
     let modal = createElement('div', 'lightbox', {id: 'lightbox', tabIndex: 0, onclick: closeModal, hidden: 1}, document.body)
     modal.on('keydown', modalKeyHandler, true)
-    /*
-    let modalControls = createElement('div', 'modalControls gradio-container', modal)
-    createElement('span', 'modalZoom', {innerHTML: '🔍', title: "Toggle zoomed view"}, modalControls)
-        .on('click', modalZoomToggle, true)
-    createElement('span', 'modalTileImage', {innerHTML: '🏁', title: "Preview tiling"}, modalControls)
-        .on('click', modalTileImageToggle, true);
-    createElement("span", "modalSave", {id: "modal_save", innerHTML: "💾", title: "Save Image(s)"}, modalControls)
-        .on("click", modalSaveImage, true)
-    createElement('span', 'modalClose', {innerHTML: '✖', title: "Close Modal", onclick: closeModal}, modalControls)
-    createElement('a', 'modalPrev', {innerHTML: '◀', tabIndex: 0}, modal)
-        .on('click', modalPrevImage, true)
-    createElement('a', 'modalNext', {innerHTML: '▶', tabIndex: 0}, modal)
-        .on('click', modalNextImage, true);    
-    */
 
     const modalImage = createElement('img', '', {id: 'modalImage'}, modal)
     // Listener lives on the element instead of the window so the non-passive

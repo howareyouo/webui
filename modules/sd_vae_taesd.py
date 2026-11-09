@@ -94,9 +94,11 @@ def download_model(model_path, model_url):
         torch.hub.download_url_to_file(model_url, model_path)
 
 
-def decoder_model():
+def _load_taesd(prefix, base_name, cls, attr):
+    """Load the TAESD weights for the current model profile named after `prefix` and `base_name`, returning the `attr` submodule."""
+
     asset = shared.sd_model.profile.vae_approx_asset
-    model_name = f"taesd{asset}_decoder.pth" if asset else "taesd_decoder.pth"
+    model_name = f"{prefix}{asset}_{base_name}.pth" if asset else f"{prefix}_{base_name}.pth"
 
     loaded_model = sd_vae_taesd_models.get(model_name)
 
@@ -105,32 +107,19 @@ def decoder_model():
         download_model(model_path, 'https://github.com/madebyollin/taesd/raw/main/' + model_name)
 
         if os.path.exists(model_path):
-            loaded_model = TAESDDecoder(model_path, latent_channels=shared.sd_model.profile.latent_channels)
+            loaded_model = cls(model_path, latent_channels=shared.sd_model.profile.latent_channels)
             loaded_model.eval()
             loaded_model.to(devices.device, devices.dtype)
             sd_vae_taesd_models[model_name] = loaded_model
         else:
             raise FileNotFoundError('TAESD model not found')
 
-    return loaded_model.decoder
+    return getattr(loaded_model, attr)
+
+
+def decoder_model():
+    return _load_taesd("taesd", "decoder", TAESDDecoder, "decoder")
 
 
 def encoder_model():
-    asset = shared.sd_model.profile.vae_approx_asset
-    model_name = f"taesd{asset}_encoder.pth" if asset else "taesd_encoder.pth"
-
-    loaded_model = sd_vae_taesd_models.get(model_name)
-
-    if loaded_model is None:
-        model_path = os.path.join(paths_internal.models_path, "VAE-taesd", model_name)
-        download_model(model_path, 'https://github.com/madebyollin/taesd/raw/main/' + model_name)
-
-        if os.path.exists(model_path):
-            loaded_model = TAESDEncoder(model_path, latent_channels=shared.sd_model.profile.latent_channels)
-            loaded_model.eval()
-            loaded_model.to(devices.device, devices.dtype)
-            sd_vae_taesd_models[model_name] = loaded_model
-        else:
-            raise FileNotFoundError('TAESD model not found')
-
-    return loaded_model.encoder
+    return _load_taesd("taesd", "encoder", TAESDEncoder, "encoder")

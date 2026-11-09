@@ -812,117 +812,60 @@ class ScriptRunner:
     def ordered_scripts(self, method_name):
         return [x.callback for x in self.ordered_callbacks(method_name)]
 
-    def before_process(self, p):
-        for script in self.ordered_scripts('before_process'):
+    def _run_hook(self, method_name, p, *args, skip=None, **kwargs):
+        """Call a script hook for every ordered script, passing that script's own slice of p.script_args."""
+
+        for script in self.ordered_scripts(method_name):
+            if skip is not None and skip(script):
+                continue
+
             try:
                 script_args = p.script_args[script.args_from:script.args_to]
-                script.before_process(p, *script_args)
+                getattr(script, method_name)(p, *args, *script_args, **kwargs)
             except Exception:
-                errors.report(f"Error running before_process: {script.filename}", exc_info=True)
+                errors.report(f"Error running {method_name}: {script.filename}", exc_info=True)
+
+    def before_process(self, p):
+        self._run_hook('before_process', p)
 
     def process(self, p):
-        for script in self.ordered_scripts('process'):
-            try:
-                script_args = p.script_args[script.args_from:script.args_to]
-                script.process(p, *script_args)
-            except Exception:
-                errors.report(f"Error running process: {script.filename}", exc_info=True)
+        self._run_hook('process', p)
 
     def process_before_every_sampling(self, p, **kwargs):
-        for script in self.ordered_scripts('process_before_every_sampling'):
-            try:
-                script_args = p.script_args[script.args_from:script.args_to]
-                script.process_before_every_sampling(p, *script_args, **kwargs)
-            except Exception:
-                errors.report(f"Error running process_before_every_sampling: {script.filename}", exc_info=True)
+        self._run_hook('process_before_every_sampling', p, **kwargs)
 
     def before_process_batch(self, p, **kwargs):
-        for script in self.ordered_scripts('before_process_batch'):
-            try:
-                script_args = p.script_args[script.args_from:script.args_to]
-                script.before_process_batch(p, *script_args, **kwargs)
-            except Exception:
-                errors.report(f"Error running before_process_batch: {script.filename}", exc_info=True)
+        self._run_hook('before_process_batch', p, **kwargs)
 
     def after_extra_networks_activate(self, p, **kwargs):
-        for script in self.ordered_scripts('after_extra_networks_activate'):
-            try:
-                script_args = p.script_args[script.args_from:script.args_to]
-                script.after_extra_networks_activate(p, *script_args, **kwargs)
-            except Exception:
-                errors.report(f"Error running after_extra_networks_activate: {script.filename}", exc_info=True)
+        self._run_hook('after_extra_networks_activate', p, **kwargs)
 
     def process_batch(self, p, **kwargs):
-        for script in self.ordered_scripts('process_batch'):
-            try:
-                script_args = p.script_args[script.args_from:script.args_to]
-                script.process_batch(p, *script_args, **kwargs)
-            except Exception:
-                errors.report(f"Error running process_batch: {script.filename}", exc_info=True)
+        self._run_hook('process_batch', p, **kwargs)
 
     def postprocess(self, p, processed):
-        for script in self.ordered_scripts('postprocess'):
-            try:
-                script_args = p.script_args[script.args_from:script.args_to]
-                script.postprocess(p, processed, *script_args)
-            except Exception:
-                errors.report(f"Error running postprocess: {script.filename}", exc_info=True)
+        self._run_hook('postprocess', p, processed)
 
     def postprocess_batch(self, p, images, **kwargs):
-        for script in self.ordered_scripts('postprocess_batch'):
-            try:
-                script_args = p.script_args[script.args_from:script.args_to]
-                script.postprocess_batch(p, *script_args, images=images, **kwargs)
-            except Exception:
-                errors.report(f"Error running postprocess_batch: {script.filename}", exc_info=True)
+        self._run_hook('postprocess_batch', p, images=images, **kwargs)
 
     def postprocess_batch_list(self, p, pp: PostprocessBatchListArgs, **kwargs):
-        for script in self.ordered_scripts('postprocess_batch_list'):
-            try:
-                script_args = p.script_args[script.args_from:script.args_to]
-                script.postprocess_batch_list(p, pp, *script_args, **kwargs)
-            except Exception:
-                errors.report(f"Error running postprocess_batch_list: {script.filename}", exc_info=True)
+        self._run_hook('postprocess_batch_list', p, pp, **kwargs)
 
     def post_sample(self, p, ps: PostSampleArgs):
-        for script in self.ordered_scripts('post_sample'):
-            try:
-                script_args = p.script_args[script.args_from:script.args_to]
-                script.post_sample(p, ps, *script_args)
-            except Exception:
-                errors.report(f"Error running post_sample: {script.filename}", exc_info=True)
+        self._run_hook('post_sample', p, ps)
 
     def on_mask_blend(self, p, mba: MaskBlendArgs):
-        for script in self.ordered_scripts('on_mask_blend'):
-            try:
-                script_args = p.script_args[script.args_from:script.args_to]
-                script.on_mask_blend(p, mba, *script_args)
-            except Exception:
-                errors.report(f"Error running post_sample: {script.filename}", exc_info=True)
+        self._run_hook('on_mask_blend', p, mba)
 
     def postprocess_image(self, p, pp: PostprocessImageArgs):
-        for script in self.ordered_scripts('postprocess_image'):
-            try:
-                script_args = p.script_args[script.args_from:script.args_to]
-                script.postprocess_image(p, pp, *script_args)
-            except Exception:
-                errors.report(f"Error running postprocess_image: {script.filename}", exc_info=True)
+        self._run_hook('postprocess_image', p, pp)
 
     def postprocess_maskoverlay(self, p, ppmo: PostProcessMaskOverlayArgs):
-        for script in self.ordered_scripts('postprocess_maskoverlay'):
-            try:
-                script_args = p.script_args[script.args_from:script.args_to]
-                script.postprocess_maskoverlay(p, ppmo, *script_args)
-            except Exception:
-                errors.report(f"Error running postprocess_image: {script.filename}", exc_info=True)
+        self._run_hook('postprocess_maskoverlay', p, ppmo)
 
     def postprocess_image_after_composite(self, p, pp: PostprocessImageArgs):
-        for script in self.ordered_scripts('postprocess_image_after_composite'):
-            try:
-                script_args = p.script_args[script.args_from:script.args_to]
-                script.postprocess_image_after_composite(p, pp, *script_args)
-            except Exception:
-                errors.report(f"Error running postprocess_image_after_composite: {script.filename}", exc_info=True)
+        self._run_hook('postprocess_image_after_composite', p, pp)
 
     def before_component(self, component, **kwargs):
         for callback, script in self.on_before_component_elem_id.get(kwargs.get("elem_id"), []):
@@ -972,23 +915,10 @@ class ScriptRunner:
                     self.scripts[si].args_to = args_to
 
     def before_hr(self, p):
-        for script in self.ordered_scripts('before_hr'):
-            try:
-                script_args = p.script_args[script.args_from:script.args_to]
-                script.before_hr(p, *script_args)
-            except Exception:
-                errors.report(f"Error running before_hr: {script.filename}", exc_info=True)
+        self._run_hook('before_hr', p)
 
     def setup_scrips(self, p, *, is_ui=True):
-        for script in self.ordered_scripts('setup'):
-            if not is_ui and script.setup_for_ui_only:
-                continue
-
-            try:
-                script_args = p.script_args[script.args_from:script.args_to]
-                script.setup(p, *script_args)
-            except Exception:
-                errors.report(f"Error running setup: {script.filename}", exc_info=True)
+        self._run_hook('setup', p, skip=(lambda script: script.setup_for_ui_only) if not is_ui else None)
 
     def set_named_arg(self, args, script_name, arg_elem_id, value, fuzzy=False):
         """Locate an arg of a specific script in script_args and set its value

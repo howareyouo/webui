@@ -85,12 +85,20 @@ class CheckpointInfo:
         self.sha256 = hashes.sha256_from_cache(self.filename, f"checkpoint/{name}")
         self.shorthash = self.sha256[0:10] if self.sha256 else None
 
-        self.title = name if self.shorthash is None else f'{name} [{self.shorthash}]'
-        self.short_title = self.name_for_extra if self.shorthash is None else f'{self.name_for_extra} [{self.shorthash}]'
+        self.title, self.short_title = self._titles()
 
         self.ids = [self.hash, self.model_name, self.title, name, self.name_for_extra, f'{name} [{self.hash}]']
         if self.shorthash:
-            self.ids += [self.shorthash, self.sha256, f'{self.name} [{self.shorthash}]', f'{self.name_for_extra} [{self.shorthash}]']
+            self.ids += self._shorthash_ids()
+
+    def _shorthash_ids(self):
+        return [self.shorthash, self.sha256, f'{self.name} [{self.shorthash}]', f'{self.name_for_extra} [{self.shorthash}]']
+
+    def _titles(self):
+        if self.shorthash is None:
+            return self.name, self.name_for_extra
+
+        return f'{self.name} [{self.shorthash}]', f'{self.name_for_extra} [{self.shorthash}]'
 
     def register(self):
         checkpoints_list[self.title] = self
@@ -109,11 +117,10 @@ class CheckpointInfo:
         self.shorthash = shorthash
 
         if self.shorthash not in self.ids:
-            self.ids += [self.shorthash, self.sha256, f'{self.name} [{self.shorthash}]', f'{self.name_for_extra} [{self.shorthash}]']
+            self.ids += self._shorthash_ids()
 
         old_title = self.title
-        self.title = f'{self.name} [{self.shorthash}]'
-        self.short_title = f'{self.name_for_extra} [{self.shorthash}]'
+        self.title, self.short_title = self._titles()
 
         replace_key(checkpoints_list, old_title, self.title, self)
         self.register()
@@ -181,14 +188,10 @@ def get_closet_checkpoint_match(search_string):
     if checkpoint_info is not None:
         return checkpoint_info
 
-    found = sorted([info for info in checkpoints_list.values() if search_string in info.title], key=lambda x: len(x.title))
-    if found:
-        return found[0]
-
-    search_string_without_checksum = re.sub(re_strip_checksum, '', search_string)
-    found = sorted([info for info in checkpoints_list.values() if search_string_without_checksum in info.title], key=lambda x: len(x.title))
-    if found:
-        return found[0]
+    for candidate in (search_string, re.sub(re_strip_checksum, '', search_string)):
+        found = sorted([info for info in checkpoints_list.values() if candidate in info.title], key=lambda x: len(x.title))
+        if found:
+            return found[0]
 
     return None
 

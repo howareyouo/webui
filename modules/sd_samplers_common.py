@@ -147,6 +147,9 @@ def is_sampler_using_eta_noise_seed_delta(p):
     if eta == 0:
         return False
 
+    if sampler_config is None:
+        return False
+
     return sampler_config.options.get("uses_ensd", False)
 
 
@@ -241,6 +244,7 @@ class Sampler:
     def __init__(self, funcname):
         self.funcname = funcname
         self.func = funcname
+        self.func_parameters = inspect.signature(funcname).parameters if callable(funcname) else None
         self.extra_params = []
         self.sampler_noises = None
         self.stop_at = None
@@ -294,6 +298,15 @@ class Sampler:
     def number_of_needed_noises(self, p):
         return p.steps
 
+    def discard_next_to_last_sigma(self, p):
+        """Returns whether the last sigma should be dropped for this sampler, recording the override in infotext."""
+        discard_next_to_last_sigma = self.config is not None and self.config.options.get('discard_next_to_last_sigma', False)
+        if opts.always_discard_next_to_last_sigma and not discard_next_to_last_sigma:
+            discard_next_to_last_sigma = True
+            p.extra_generation_params["Discard penultimate sigma"] = True
+
+        return discard_next_to_last_sigma
+
     def initialize(self, p) -> dict:
         self.p = p
         self.model_wrap_cfg.p = p
@@ -308,10 +321,10 @@ class Sampler:
 
         extra_params_kwargs = {}
         for param_name in self.extra_params:
-            if hasattr(p, param_name) and param_name in inspect.signature(self.func).parameters:
+            if hasattr(p, param_name) and param_name in self.func_parameters:
                 extra_params_kwargs[param_name] = getattr(p, param_name)
 
-        if 'eta' in inspect.signature(self.func).parameters:
+        if 'eta' in self.func_parameters:
             if self.eta != self.eta_default:
                 p.extra_generation_params[self.eta_infotext_field] = self.eta
 
@@ -341,6 +354,16 @@ class Sampler:
                 p.extra_generation_params['Sigma noise'] = s_noise
 
         return extra_params_kwargs
+
+    def make_extra_args(self, p, conditioning, unconditional_conditioning, image_conditioning):
+        """Builds the dict passed to the sampling function as extra_args."""
+        return {
+            'cond': conditioning,
+            'image_cond': image_conditioning,
+            'uncond': unconditional_conditioning,
+            'cond_scale': p.cfg_scale,
+            's_min_uncond': self.s_min_uncond
+        }
 
     def create_noise_sampler(self, x, sigmas, p):
         """For DPM++ SDE: manually create noise sampler to enable deterministic results across different batch sizes"""

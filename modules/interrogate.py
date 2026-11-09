@@ -135,15 +135,17 @@ class InterrogateModels:
 
         self.dtype = torch_utils.get_param(self.clip_model).dtype
 
+    def _send_to_ram(self, model):
+        """moves model to CPU unless it is to be kept in memory"""
+
+        if model is not None and not shared.opts.interrogate_keep_models_in_memory:
+            model.to(devices.cpu)
+
     def send_clip_to_ram(self):
-        if not shared.opts.interrogate_keep_models_in_memory:
-            if self.clip_model is not None:
-                self.clip_model = self.clip_model.to(devices.cpu)
+        self._send_to_ram(self.clip_model)
 
     def send_blip_to_ram(self):
-        if not shared.opts.interrogate_keep_models_in_memory:
-            if self.blip_model is not None:
-                self.blip_model = self.blip_model.to(devices.cpu)
+        self._send_to_ram(self.blip_model)
 
     def unload(self):
         self.send_clip_to_ram()

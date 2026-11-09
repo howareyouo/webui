@@ -33,16 +33,20 @@ def create_setting_component(key, is_quicksettings=False):
 
     elem_id = f"setting_{key}"
 
-    if info.refresh is not None:
-        if is_quicksettings:
-            res = comp(label=info.label, value=fun(), elem_id=elem_id, **(args or {}))
-            ui_common.create_refresh_button(res, info.refresh, info.component_args, f"refresh_{key}")
-        else:
-            with FormRow():
-                res = comp(label=info.label, value=fun(), elem_id=elem_id, **(args or {}))
-                ui_common.create_refresh_button(res, info.refresh, info.component_args, f"refresh_{key}")
-    else:
-        res = comp(label=info.label, value=fun(), elem_id=elem_id, **(args or {}))
+    def build():
+        return comp(label=info.label, value=fun(), elem_id=elem_id, **(args or {}))
+
+    if info.refresh is None:
+        return build()
+
+    if is_quicksettings:
+        res = build()
+        ui_common.create_refresh_button(res, info.refresh, info.component_args, f"refresh_{key}")
+        return res
+
+    with FormRow():
+        res = build()
+        ui_common.create_refresh_button(res, info.refresh, info.component_args, f"refresh_{key}")
 
     return res
 
@@ -332,6 +336,4 @@ class UiSettings:
         )
 
     def search(self, text):
-        print(text)
-
         return [gr.update(visible=text in (comp.label or "")) for comp in self.components]

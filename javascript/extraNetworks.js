@@ -150,11 +150,11 @@ function applyExtraNetworkFilter(tabname_full, sort, subdir) {
     if (subdir != undefined) {
         $(`#${tabname_full}_search`).value = subdir
     }
-    setTimeout(extraNetworksApplyFilter[tabname_full], 1, sort)
+    setTimeout(() => extraNetworksApplyFilter[tabname_full](sort), 1)
 }
 
 function applyExtraNetworkSort(tabname_full) {
-    setTimeout(extraNetworksApplySort[tabname_full], 1)
+    setTimeout(() => extraNetworksApplySort[tabname_full](), 1)
 }
 
 let extraNetworksApplyFilter = {};
@@ -348,11 +348,15 @@ function extraNetworksShowMetadata(text) {
     popup(createElement('pre', 'popup-metadata', { textContent: text }))
 }
 
+function extraNetworksCardName(event) {
+    return event.target.parentElement.parentElement.dataset.name
+}
+
 function extraNetworksRequestMetadata(event, page) {
     let showError = function () {
         extraNetworksShowMetadata('there was an error getting metadata')
     }
-    let item = event.target.parentElement.parentElement.dataset.name
+    let item = extraNetworksCardName(event)
     requestGet("./sd_extra_networks/metadata", { page, item }, function (data) {
         if (data && data.metadata) {
             extraNetworksShowMetadata(data.metadata)
@@ -378,7 +382,7 @@ function extraNetworksEditUserMetadata(event, tabname, extraPage) {
         }
         extraPageUserMetadataEditors[id] = editor
     }
-    updateInput(editor.nameTextarea, event.target.parentElement.parentElement.dataset.name)
+    updateInput(editor.nameTextarea, extraNetworksCardName(event))
     editor.button.click()
 
     popup(editor.page)

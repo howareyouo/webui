@@ -134,6 +134,22 @@ def make_commit_link(commit_hash, remote, text=None):
         return text
 
 
+def make_remote_link(remote, text=None):
+    if text is None:
+        text = remote or ''
+    return f"""<a href="{html.escape(remote or '')}" target="_blank">{html.escape(text)}</a>"""
+
+
+def format_commit_date(timestamp):
+    if not timestamp:
+        return "<unknown>"
+    return time.asctime(time.gmtime(timestamp))
+
+
+def extension_is_disabled_by_settings(ext):
+    return shared.cmd_opts.disable_extra_extensions and not ext.is_builtin or shared.opts.disable_all_extensions == "extra" and not ext.is_builtin or shared.cmd_opts.disable_all_extensions or shared.opts.disable_all_extensions == "all"
+
+
 def extension_table():
     code = f"""<!-- {time.time()} -->
     <table id="extensions">
@@ -157,7 +173,7 @@ def extension_table():
         ext: extensions.Extension
         ext.read_info_from_repo()
 
-        remote = f"""<a href="{html.escape(ext.remote or '')}" target="_blank">{html.escape("built-in" if ext.is_builtin else ext.remote or '')}</a>"""
+        remote = make_remote_link(ext.remote, "built-in" if ext.is_builtin else ext.remote or '')
 
         if ext.can_update:
             ext_status = f"""<label><input class="gr-check-radio gr-checkbox" name="update_{html.escape(ext.name)}" checked="checked" type="checkbox">{html.escape(ext.status)}</label>"""
@@ -165,7 +181,7 @@ def extension_table():
             ext_status = ext.status
 
         style = ""
-        if shared.cmd_opts.disable_extra_extensions and not ext.is_builtin or shared.opts.disable_all_extensions == "extra" and not ext.is_builtin or shared.cmd_opts.disable_all_extensions or shared.opts.disable_all_extensions == "all":
+        if extension_is_disabled_by_settings(ext):
             style = STYLE_PRIMARY
 
         version_link = ext.version
@@ -205,13 +221,9 @@ def update_config_states_table(state_name):
         webui_remote = config_state["webui"]["remote"] or ""
         webui_branch = config_state["webui"]["branch"]
         webui_commit_hash = config_state["webui"]["commit_hash"] or "<unknown>"
-        webui_commit_date = config_state["webui"]["commit_date"]
-        if webui_commit_date:
-            webui_commit_date = time.asctime(time.gmtime(webui_commit_date))
-        else:
-            webui_commit_date = "<unknown>"
+        webui_commit_date = format_commit_date(config_state["webui"]["commit_date"])
 
-        remote = f"""<a href="{html.escape(webui_remote)}" target="_blank">{html.escape(webui_remote or '')}</a>"""
+        remote = make_remote_link(webui_remote)
         commit_link = make_commit_link(webui_commit_hash, webui_remote)
         date_link = make_commit_link(webui_commit_hash, webui_remote, webui_commit_date)
 
@@ -279,13 +291,9 @@ def update_config_states_table(state_name):
             ext_branch = ext_conf["branch"] or "<unknown>"
             ext_enabled = ext_conf["enabled"]
             ext_commit_hash = ext_conf["commit_hash"] or "<unknown>"
-            ext_commit_date = ext_conf["commit_date"]
-            if ext_commit_date:
-                ext_commit_date = time.asctime(time.gmtime(ext_commit_date))
-            else:
-                ext_commit_date = "<unknown>"
+            ext_commit_date = format_commit_date(ext_conf["commit_date"])
 
-            remote = f"""<a href="{html.escape(ext_remote)}" target="_blank">{html.escape(ext_remote or '')}</a>"""
+            remote = make_remote_link(ext_remote)
             commit_link = make_commit_link(ext_commit_hash, ext_remote)
             date_link = make_commit_link(ext_commit_hash, ext_remote, ext_commit_date)
 
@@ -365,17 +373,11 @@ def install_extension_from_url(dirname, url, branch_name=None):
 
     try:
         shutil.rmtree(tmpdir, True)
-        if not branch_name:
-            # if no branch is specified, use the default branch
-            with git.Repo.clone_from(url, tmpdir, filter=['blob:none']) as repo:
-                repo.remote().fetch()
-                for submodule in repo.submodules:
-                    submodule.update()
-        else:
-            with git.Repo.clone_from(url, tmpdir, filter=['blob:none'], branch=branch_name) as repo:
-                repo.remote().fetch()
-                for submodule in repo.submodules:
-                    submodule.update()
+        clone_kwargs = {'branch': branch_name} if branch_name else {}
+        with git.Repo.clone_from(url, tmpdir, filter=['blob:none'], **clone_kwargs) as repo:
+            repo.remote().fetch()
+            for submodule in repo.submodules:
+                submodule.update()
         try:
             os.rename(tmpdir, target_dir)
         except OSError as err:
@@ -635,29 +637,13 @@ def create_ui():
                     outputs=[available_extensions_table, install_result],
                 )
 
-                selected_tags.change(
-                    fn=modules.ui.wrap_gradio_call_no_job(refresh_available_extensions_for_tags, extra_outputs=[gr.update()]),
-                    inputs=[selected_tags, showing_type, filtering_type, sort_column, search_extensions_text],
-                    outputs=[available_extensions_table, install_result]
-                )
-
-                showing_type.change(
-                    fn=modules.ui.wrap_gradio_call_no_job(refresh_available_extensions_for_tags, extra_outputs=[gr.update()]),
-                    inputs=[selected_tags, showing_type, filtering_type, sort_column, search_extensions_text],
-                    outputs=[available_extensions_table, install_result]
-                )
-
-                filtering_type.change(
-                    fn=modules.ui.wrap_gradio_call_no_job(refresh_available_extensions_for_tags, extra_outputs=[gr.update()]),
-                    inputs=[selected_tags, showing_type, filtering_type, sort_column, search_extensions_text],
-                    outputs=[available_extensions_table, install_result]
-                )
-
-                sort_column.change(
-                    fn=modules.ui.wrap_gradio_call_no_job(refresh_available_extensions_for_tags, extra_outputs=[gr.update()]),
-                    inputs=[selected_tags, showing_type, filtering_type, sort_column, search_extensions_text],
-                    outputs=[available_extensions_table, install_result]
-                )
+                refresh_for_tags = modules.ui.wrap_gradio_call_no_job(refresh_available_extensions_for_tags, extra_outputs=[gr.update()])
+                for component in (selected_tags, showing_type, filtering_type, sort_column):
+                    component.change(
+                        fn=refresh_for_tags,
+                        inputs=[selected_tags, showing_type, filtering_type, sort_column, search_extensions_text],
+                        outputs=[available_extensions_table, install_result]
+                    )
 
             with gr.TabItem("Install from URL", id="install_from_url"):
                 install_url = gr.Text(label="URL for extension's git repository")

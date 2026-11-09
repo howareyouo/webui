@@ -10,13 +10,7 @@ def randn(seed, shape, generator=None):
 
     manual_seed(seed)
 
-    if shared.opts.randn_source == "NV":
-        return torch.asarray((generator or nv_rng).randn(shape), device=devices.device)
-
-    if shared.opts.randn_source == "CPU" or devices.device.type == 'mps':
-        return torch.randn(shape, device=devices.cpu, generator=generator).to(devices.device)
-
-    return torch.randn(shape, device=devices.device, generator=generator)
+    return randn_without_seed(shape, generator)
 
 
 def randn_local(seed, shape):

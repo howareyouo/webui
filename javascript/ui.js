@@ -53,14 +53,18 @@ function extract_image_from_gallery(gallery) {
 
 window.args_to_array = Array.from; // Compatibility with e.g. extensions that may expect this to be around
 
+function clickTabButton(index) {
+    $('#tabs').all('button')[index].click();
+}
+
 function switch_to_txt2img() {
-    $('#tabs').one('button').click();
+    clickTabButton(0);
 
     return Array.from(arguments);
 }
 
 function switch_to_img2img_tab(no) {
-    $('#tabs').all('button')[1].click();
+    clickTabButton(1);
     _('mode_img2img').all('button')[no].click();
 }
 function switch_to_img2img() {
@@ -84,19 +88,14 @@ function switch_to_inpaint_sketch() {
 }
 
 function switch_to_extras() {
-    $('#tabs').querySelectorAll('button')[2].click();
+    clickTabButton(2);
 
     return Array.from(arguments);
 }
 
 function get_tab_index(tabId) {
     let buttons = _(tabId).querySelector('div').querySelectorAll('button');
-    for (let i = 0; i < buttons.length; i++) {
-        if (buttons[i].classList.contains('selected')) {
-            return i;
-        }
-    }
-    return 0;
+    return Math.max([...buttons].findIndex(button => button.classList.contains('selected')), 0);
 }
 
 function create_tab_index_args(tabId, args) {
@@ -281,9 +280,10 @@ onAfterUiUpdate(function () {
     executeCallbacks(optionsAvailableCallbacks); /*global optionsAvailableCallbacks*/
     executeCallbacks(optionsChangedCallbacks); /*global optionsChangedCallbacks*/
 
+    var valueProp = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+
     Object.defineProperty(textarea, 'value', {
         set: function (newValue) {
-            var valueProp = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
             var oldValue = valueProp.get.call(textarea);
             valueProp.set.call(textarea, newValue);
 
@@ -294,7 +294,6 @@ onAfterUiUpdate(function () {
             executeCallbacks(optionsChangedCallbacks);
         },
         get: function () {
-            var valueProp = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
             return valueProp.get.call(textarea);
         }
     });

@@ -230,9 +230,8 @@ def create_output_panel(tabname, outdir, toprow=None):
                             show_progress=False,
                         )
 
-                    save.click(
+                    save_kwargs = dict(
                         fn=call_queue.wrap_gradio_call_no_job(save_files),
-                        _js="(x, y, z, w) => [x, y, false, selected_gallery_index()]",
                         inputs=[
                             res.generation_info,
                             res.gallery,
@@ -243,22 +242,17 @@ def create_output_panel(tabname, outdir, toprow=None):
                             download_files,
                             res.html_log,
                         ],
+                    )
+
+                    save.click(
+                        _js="(x, y, z, w) => [x, y, false, selected_gallery_index()]",
                         show_progress=False,
+                        **save_kwargs,
                     )
 
                     save_zip.click(
-                        fn=call_queue.wrap_gradio_call_no_job(save_files),
                         _js="(x, y, z, w) => [x, y, true, selected_gallery_index()]",
-                        inputs=[
-                            res.generation_info,
-                            res.gallery,
-                            res.infotext,
-                            res.infotext,
-                        ],
-                        outputs=[
-                            download_files,
-                            res.html_log,
-                        ]
+                        **save_kwargs
                     )
 
             else:

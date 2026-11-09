@@ -97,7 +97,7 @@ def run(code, task):
     try:
         code()
     except Exception as e:
-        display(task, e)
+        display(e, task)
 
 
 def wrap_call(func, filename, funcname, *args, default=None, **kwargs):

@@ -1,6 +1,13 @@
 from PIL import Image, ImageFilter, ImageOps
 
 
+def _clamp_box(box, pad, size):
+    """extends box by pad on all sides within an image of the given size"""
+
+    x1, y1, x2, y2 = box
+    return max(x1 - pad, 0), max(y1 - pad, 0), min(x2 + pad, size[0]), min(y2 + pad, size[1])
+
+
 def get_crop_region_v2(mask, pad=0):
     """
     Finds a rectangular region that contains all masked ares in a mask.
@@ -15,8 +22,7 @@ def get_crop_region_v2(mask, pad=0):
     """
     mask = mask if isinstance(mask, Image.Image) else Image.fromarray(mask)
     if box := mask.getbbox():
-        x1, y1, x2, y2 = box
-        return (max(x1 - pad, 0), max(y1 - pad, 0), min(x2 + pad, mask.size[0]), min(y2 + pad, mask.size[1])) if pad else box
+        return _clamp_box(box, pad, mask.size) if pad else box
 
 
 def get_crop_region(mask, pad=0):
@@ -31,9 +37,7 @@ def get_crop_region(mask, pad=0):
     mask = mask if isinstance(mask, Image.Image) else Image.fromarray(mask)
     if box := get_crop_region_v2(mask, pad):
         return box
-    x1, y1 = mask.size
-    x2 = y2 = 0
-    return max(x1 - pad, 0), max(y1 - pad, 0), min(x2 + pad, mask.size[0]), min(y2 + pad, mask.size[1])
+    return _clamp_box((mask.size[0], mask.size[1], 0, 0), pad, mask.size)
 
 
 def expand_crop_region(crop_region, processing_width, processing_height, image_width, image_height):

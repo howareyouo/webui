@@ -250,6 +250,20 @@ def clear_callbacks():
     ordered_callbacks_map.clear()
 
 
+def _invoke_callbacks(category, *args, label=None, reverse=False, **kwargs):
+    """Call every callback registered for a category, reporting errors per callback."""
+
+    callbacks = ordered_callbacks(category)
+    if reverse:
+        callbacks = reversed(callbacks)
+
+    for c in callbacks:
+        try:
+            c.callback(*args, **kwargs)
+        except Exception:
+            report_exception(c, label or category)
+
+
 def app_started_callback(demo: Optional[Blocks], app: FastAPI):
     for c in ordered_callbacks('app_started'):
         try:
@@ -260,19 +274,11 @@ def app_started_callback(demo: Optional[Blocks], app: FastAPI):
 
 
 def app_reload_callback():
-    for c in ordered_callbacks('on_reload'):
-        try:
-            c.callback()
-        except Exception:
-            report_exception(c, 'callbacks_on_reload')
+    _invoke_callbacks('on_reload', label='callbacks_on_reload')
 
 
 def model_loaded_callback(sd_model):
-    for c in ordered_callbacks('model_loaded'):
-        try:
-            c.callback(sd_model)
-        except Exception:
-            report_exception(c, 'model_loaded_callback')
+    _invoke_callbacks('model_loaded', sd_model, label='model_loaded_callback')
 
 
 def ui_tabs_callback():
@@ -288,67 +294,35 @@ def ui_tabs_callback():
 
 
 def ui_train_tabs_callback(params: UiTrainTabParams):
-    for c in ordered_callbacks('ui_train_tabs'):
-        try:
-            c.callback(params)
-        except Exception:
-            report_exception(c, 'callbacks_ui_train_tabs')
+    _invoke_callbacks('ui_train_tabs', params, label='callbacks_ui_train_tabs')
 
 
 def ui_settings_callback():
-    for c in ordered_callbacks('ui_settings'):
-        try:
-            c.callback()
-        except Exception:
-            report_exception(c, 'ui_settings_callback')
+    _invoke_callbacks('ui_settings', label='ui_settings_callback')
 
 
 def before_image_saved_callback(params: ImageSaveParams):
-    for c in ordered_callbacks('before_image_saved'):
-        try:
-            c.callback(params)
-        except Exception:
-            report_exception(c, 'before_image_saved_callback')
+    _invoke_callbacks('before_image_saved', params, label='before_image_saved_callback')
 
 
 def image_saved_callback(params: ImageSaveParams):
-    for c in ordered_callbacks('image_saved'):
-        try:
-            c.callback(params)
-        except Exception:
-            report_exception(c, 'image_saved_callback')
+    _invoke_callbacks('image_saved', params, label='image_saved_callback')
 
 
 def extra_noise_callback(params: ExtraNoiseParams):
-    for c in ordered_callbacks('extra_noise'):
-        try:
-            c.callback(params)
-        except Exception:
-            report_exception(c, 'callbacks_extra_noise')
+    _invoke_callbacks('extra_noise', params, label='callbacks_extra_noise')
 
 
 def cfg_denoiser_callback(params: CFGDenoiserParams):
-    for c in ordered_callbacks('cfg_denoiser'):
-        try:
-            c.callback(params)
-        except Exception:
-            report_exception(c, 'cfg_denoiser_callback')
+    _invoke_callbacks('cfg_denoiser', params, label='cfg_denoiser_callback')
 
 
 def cfg_denoised_callback(params: CFGDenoisedParams):
-    for c in ordered_callbacks('cfg_denoised'):
-        try:
-            c.callback(params)
-        except Exception:
-            report_exception(c, 'cfg_denoised_callback')
+    _invoke_callbacks('cfg_denoised', params, label='cfg_denoised_callback')
 
 
 def cfg_after_cfg_callback(params: AfterCFGCallbackParams):
-    for c in ordered_callbacks('cfg_after_cfg'):
-        try:
-            c.callback(params)
-        except Exception:
-            report_exception(c, 'cfg_after_cfg_callback')
+    _invoke_callbacks('cfg_after_cfg', params, label='cfg_after_cfg_callback')
 
 
 def before_component_callback(component, **kwargs):
@@ -368,35 +342,19 @@ def after_component_callback(component, **kwargs):
 
 
 def image_grid_callback(params: ImageGridLoopParams):
-    for c in ordered_callbacks('image_grid'):
-        try:
-            c.callback(params)
-        except Exception:
-            report_exception(c, 'image_grid')
+    _invoke_callbacks('image_grid', params)
 
 
 def infotext_pasted_callback(infotext: str, params: dict[str, Any]):
-    for c in ordered_callbacks('infotext_pasted'):
-        try:
-            c.callback(infotext, params)
-        except Exception:
-            report_exception(c, 'infotext_pasted')
+    _invoke_callbacks('infotext_pasted', infotext, params)
 
 
 def script_unloaded_callback():
-    for c in reversed(ordered_callbacks('script_unloaded')):
-        try:
-            c.callback()
-        except Exception:
-            report_exception(c, 'script_unloaded')
+    _invoke_callbacks('script_unloaded', reverse=True)
 
 
 def before_ui_callback():
-    for c in reversed(ordered_callbacks('before_ui')):
-        try:
-            c.callback()
-        except Exception:
-            report_exception(c, 'before_ui')
+    _invoke_callbacks('before_ui', reverse=True)
 
 
 def list_optimizers_callback():
@@ -424,11 +382,7 @@ def list_unets_callback():
 
 
 def before_token_counter_callback(params: BeforeTokenCounterParams):
-    for c in ordered_callbacks('before_token_counter'):
-        try:
-            c.callback(params)
-        except Exception:
-            report_exception(c, 'before_token_counter')
+    _invoke_callbacks('before_token_counter', params)
 
 
 def remove_current_script_callbacks():

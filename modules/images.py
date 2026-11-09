@@ -582,6 +582,19 @@ def get_next_sequence_number(path, basename):
     return result
 
 
+def _geninfo_as_exif(geninfo):
+    """geninfo as EXIF bytes, or None when pnginfo writing is disabled"""
+
+    if not opts.enable_pnginfo or geninfo is None:
+        return None
+
+    return piexif.dump({
+        "Exif": {
+            piexif.ExifIFD.UserComment: piexif.helper.UserComment.dump(geninfo or "", encoding="unicode")
+        },
+    })
+
+
 def save_image_with_geninfo(image, geninfo, filename, extension=None, existing_pnginfo=None, pnginfo_section_name='parameters'):
     """
     Saves image to filename, including geninfo as text information for generation info.
@@ -598,10 +611,8 @@ def save_image_with_geninfo(image, geninfo, filename, extension=None, existing_p
         existing_pnginfo = existing_pnginfo or {}
         if opts.enable_pnginfo:
             existing_pnginfo[pnginfo_section_name] = geninfo
-
-        if opts.enable_pnginfo:
             pnginfo_data = PngImagePlugin.PngInfo()
-            for k, v in (existing_pnginfo or {}).items():
+            for k, v in existing_pnginfo.items():
                 pnginfo_data.add_text(k, str(v))
         else:
             pnginfo_data = None
@@ -614,26 +625,13 @@ def save_image_with_geninfo(image, geninfo, filename, extension=None, existing_p
         elif image.mode == 'I;16':
             image = image.point(lambda p: p * 0.0038910505836576).convert("RGB" if extension.lower() == ".webp" else "L")
 
-        exif_bytes = None
-        if opts.enable_pnginfo and geninfo is not None:
-            exif_bytes = piexif.dump({
-                "Exif": {
-                    piexif.ExifIFD.UserComment: piexif.helper.UserComment.dump(geninfo or "", encoding="unicode")
-                },
-            })
+        exif_bytes = _geninfo_as_exif(geninfo)
 
         # pass exif straight to PIL so the file is written once; piexif.insert would
         # rewrite the entire file a second time
         image.save(filename, format=image_format, quality=opts.jpeg_quality, lossless=opts.webp_lossless, exif=exif_bytes)
     elif extension.lower() == '.avif':
-        if opts.enable_pnginfo and geninfo is not None:
-            exif_bytes = piexif.dump({
-                "Exif": {
-                    piexif.ExifIFD.UserComment: piexif.helper.UserComment.dump(geninfo or "", encoding="unicode")
-                },
-            })
-        else:
-            exif_bytes = None
+        exif_bytes = _geninfo_as_exif(geninfo)
 
         image.save(filename,format=image_format, quality=opts.jpeg_quality, exif=exif_bytes)
     elif extension.lower() == ".gif":
@@ -678,7 +676,9 @@ def save_image(image, path, basename, seed=None, prompt=None, extension='png', i
     namegen = FilenameGenerator(p, seed, prompt, image, basename=basename)
 
     # WebP and JPG formats have maximum dimension limits of 16383 and 65535 respectively. switch to PNG which has a much higher limit
-    if (image.height > 65535 or image.width > 65535) and extension.lower() in ("jpg", "jpeg") or (image.height > 16383 or image.width > 16383) and extension.lower() == "webp":
+    too_large_for_jpeg = (image.height > 65535 or image.width > 65535) and extension.lower() in ("jpg", "jpeg")
+    too_large_for_webp = (image.height > 16383 or image.width > 16383) and extension.lower() == "webp"
+    if too_large_for_jpeg or too_large_for_webp:
         print('Image dimensions too large; saving as PNG')
         extension = "png"
 

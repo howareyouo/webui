@@ -97,18 +97,21 @@ def create_binary_mask(image, round=True):
         image = image.convert('L')
     return image
 
+def fake_full_mask_conditioning(x, width, height):
+    # The "masked-image" in this case will just be all 0.5 since the entire image is masked.
+    image_conditioning = torch.ones(x.shape[0], 3, height, width, device=x.device) * 0.5
+    image_conditioning = images_tensor_to_samples(image_conditioning, approximation_indexes.get(opts.sd_vae_encode_method))
+
+    # Add the fake full 1s mask to the first dimension.
+    image_conditioning = torch.nn.functional.pad(image_conditioning, (0, 0, 0, 0, 1, 0), value=1.0)
+    image_conditioning = image_conditioning.to(x.dtype)
+
+    return image_conditioning
+
+
 def txt2img_image_conditioning(sd_model, x, width, height):
     if sd_model.model.conditioning_key in {'hybrid', 'concat'}: # Inpainting models
-
-        # The "masked-image" in this case will just be all 0.5 since the entire image is masked.
-        image_conditioning = torch.ones(x.shape[0], 3, height, width, device=x.device) * 0.5
-        image_conditioning = images_tensor_to_samples(image_conditioning, approximation_indexes.get(opts.sd_vae_encode_method))
-
-        # Add the fake full 1s mask to the first dimension.
-        image_conditioning = torch.nn.functional.pad(image_conditioning, (0, 0, 0, 0, 1, 0), value=1.0)
-        image_conditioning = image_conditioning.to(x.dtype)
-
-        return image_conditioning
+        return fake_full_mask_conditioning(x, width, height)
 
     elif sd_model.model.conditioning_key == "crossattn-adm": # UnCLIP models
 
@@ -116,16 +119,7 @@ def txt2img_image_conditioning(sd_model, x, width, height):
 
     else:
         if sd_model.is_sdxl_inpaint:
-            # The "masked-image" in this case will just be all 0.5 since the entire image is masked.
-            image_conditioning = torch.ones(x.shape[0], 3, height, width, device=x.device) * 0.5
-            image_conditioning = images_tensor_to_samples(image_conditioning,
-                                                            approximation_indexes.get(opts.sd_vae_encode_method))
-
-            # Add the fake full 1s mask to the first dimension.
-            image_conditioning = torch.nn.functional.pad(image_conditioning, (0, 0, 0, 0, 1, 0), value=1.0)
-            image_conditioning = image_conditioning.to(x.dtype)
-
-            return image_conditioning
+            return fake_full_mask_conditioning(x, width, height)
 
         # Dummy zero conditioning if we're not using inpainting or unclip models.
         # Still takes up a bit of memory, but no encoder call.
@@ -490,6 +484,11 @@ class StableDiffusionProcessing:
         cache[0] = cached_params
         return cache[1]
 
+    def skips_uncond(self):
+        # with CFG = 1 the negative prompt is multiplied by zero, so encoding it
+        # and running the uncond pass every step is wasted work (Forge does the same)
+        return self.cfg_scale == 1 and getattr(shared.sd_model, "cond_stage_key", None) != "edit"
+
     def setup_conds(self):
         prompts = prompt_parser.SdConditioning(self.prompts, width=self.width, height=self.height)
         negative_prompts = prompt_parser.SdConditioning(self.negative_prompts, width=self.width, height=self.height, is_negative_prompt=True)
@@ -499,9 +498,7 @@ class StableDiffusionProcessing:
         self.step_multiplier = total_steps // self.steps
         self.firstpass_steps = total_steps
 
-        if self.cfg_scale == 1 and getattr(shared.sd_model, "cond_stage_key", None) != "edit":
-            # with CFG = 1 the negative prompt is multiplied by zero, so encoding it
-            # and running the uncond pass every step is wasted work (Forge does the same)
+        if self.skips_uncond():
             self.uc = None
             print('Skipping unconditional conditioning when CFG = 1. Negative Prompts are ignored.')
         else:
@@ -561,10 +558,10 @@ class Processed:
         self.s_noise = p.s_noise
         self.s_min_uncond = p.s_min_uncond
         self.sampler_noise_scheduler_override = p.sampler_noise_scheduler_override
-        self.prompt = self.prompt if not isinstance(self.prompt, list) else self.prompt[0]
-        self.negative_prompt = self.negative_prompt if not isinstance(self.negative_prompt, list) else self.negative_prompt[0]
-        self.seed = int(self.seed if not isinstance(self.seed, list) else self.seed[0]) if self.seed is not None else -1
-        self.subseed = int(self.subseed if not isinstance(self.subseed, list) else self.subseed[0]) if self.subseed is not None else -1
+        self.prompt = first_item(self.prompt)
+        self.negative_prompt = first_item(self.negative_prompt)
+        self.seed = int_or_minus_one(self.seed)
+        self.subseed = int_or_minus_one(self.subseed)
         self.is_using_inpainting_conditioning = p.is_using_inpainting_conditioning
 
         self.all_prompts = all_prompts or p.all_prompts or [self.prompt]
@@ -771,6 +768,14 @@ def get_fixed_seed(seed):
     return seed
 
 
+def first_item(value):
+    return value[0] if isinstance(value, list) else value
+
+
+def int_or_minus_one(value):
+    return -1 if value is None else int(first_item(value))
+
+
 def fix_seed(p):
     p.seed = get_fixed_seed(p.seed)
     p.subseed = get_fixed_seed(p.subseed)
@@ -863,7 +868,7 @@ def process_images(p: StableDiffusionProcessing) -> Processed:
     if p.scripts is not None:
         p.scripts.before_process(p)
 
-    stored_opts = {k: opts.data[k] if k in opts.data else opts.get_default(k) for k in p.override_settings.keys() if k in opts.data}
+    stored_opts = {k: opts.data[k] for k in p.override_settings if k in opts.data}
 
     try:
         # if no checkpoint override or the override checkpoint can't be found, remove override entry and load opts checkpoint
@@ -956,6 +961,9 @@ def process_images_inner(p: StableDiffusionProcessing) -> Processed:
 
     if p.scripts is not None:
         p.scripts.process(p)
+
+    def infotext(index=0, use_main_prompt=False):
+        return create_infotext(p, p.prompts, p.seeds, p.subseeds, use_main_prompt=use_main_prompt, index=index, all_negative_prompts=p.negative_prompts)
 
     infotexts = []
     output_images = []
@@ -1066,9 +1074,6 @@ def process_images_inner(p: StableDiffusionProcessing) -> Processed:
                 p.scripts.postprocess_batch_list(p, batch_params, batch_number=n)
                 x_samples_ddim = batch_params.images
 
-            def infotext(index=0, use_main_prompt=False):
-                return create_infotext(p, p.prompts, p.seeds, p.subseeds, use_main_prompt=use_main_prompt, index=index, all_negative_prompts=p.negative_prompts)
-
             save_samples = p.save_samples()
 
             for i, x_sample in enumerate(x_samples_ddim):
@@ -1096,12 +1101,8 @@ def process_images_inner(p: StableDiffusionProcessing) -> Processed:
 
                 mask_for_overlay = getattr(p, "mask_for_overlay", None)
 
-                if not shared.opts.overlay_inpaint:
-                    overlay_image = None
-                elif getattr(p, "overlay_images", None) is not None and i < len(p.overlay_images):
-                    overlay_image = p.overlay_images[i]
-                else:
-                    overlay_image = None
+                overlay_images = getattr(p, "overlay_images", None)
+                overlay_image = overlay_images[i] if shared.opts.overlay_inpaint and overlay_images is not None and i < len(overlay_images) else None
 
                 if p.scripts is not None:
                     ppmo = scripts.PostProcessMaskOverlayArgs(i, mask_for_overlay, overlay_image)
@@ -1564,8 +1565,7 @@ class StableDiffusionProcessingTxt2Img(StableDiffusionProcessing):
         steps = self.hr_second_pass_steps or self.steps
         total_steps = sampler_config.total_steps(steps) if sampler_config else steps
 
-        if self.cfg_scale == 1 and getattr(shared.sd_model, "cond_stage_key", None) != "edit":
-            # CFG = 1: the hires pass runs through the same denoiser, skip uncond there too
+        if self.skips_uncond():
             self.hr_uc = None
         else:
             self.hr_uc = self.get_conds_with_caching(prompt_parser.get_learned_conditioning, hr_negative_prompts, self.firstpass_steps, [self.cached_hr_uc, self.cached_uc], self.hr_extra_network_data, total_steps)

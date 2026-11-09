@@ -72,15 +72,13 @@ class KDiffusionSampler(sd_samplers_common.Sampler):
 
         self.options = options or {}
         self.func = funcname if callable(funcname) else getattr(k_diffusion.sampling, self.funcname)
+        self.func_parameters = inspect.signature(self.func).parameters
 
         self.model_wrap_cfg = CFGDenoiserKDiffusion(self)
         self.model_wrap = self.model_wrap_cfg.inner_model
 
     def get_sigmas(self, p, steps):
-        discard_next_to_last_sigma = self.config is not None and self.config.options.get('discard_next_to_last_sigma', False)
-        if opts.always_discard_next_to_last_sigma and not discard_next_to_last_sigma:
-            discard_next_to_last_sigma = True
-            p.extra_generation_params["Discard penultimate sigma"] = True
+        discard_next_to_last_sigma = self.discard_next_to_last_sigma(p)
 
         steps += 1 if discard_next_to_last_sigma else 0
 
@@ -151,18 +149,17 @@ class KDiffusionSampler(sd_samplers_common.Sampler):
             xi += noise * opts.img2img_extra_noise
 
         extra_params_kwargs = self.initialize(p)
-        parameters = inspect.signature(self.func).parameters
 
-        if 'sigma_min' in parameters:
+        if 'sigma_min' in self.func_parameters:
             ## last sigma is zero which isn't allowed by DPM Fast & Adaptive so taking value before last
             extra_params_kwargs['sigma_min'] = sigma_sched[-2]
-        if 'sigma_max' in parameters:
+        if 'sigma_max' in self.func_parameters:
             extra_params_kwargs['sigma_max'] = sigma_sched[0]
-        if 'n' in parameters:
+        if 'n' in self.func_parameters:
             extra_params_kwargs['n'] = len(sigma_sched) - 1
-        if 'sigma_sched' in parameters:
+        if 'sigma_sched' in self.func_parameters:
             extra_params_kwargs['sigma_sched'] = sigma_sched
-        if 'sigmas' in parameters:
+        if 'sigmas' in self.func_parameters:
             extra_params_kwargs['sigmas'] = sigma_sched
 
         if self.config.options.get('brownian_noise', False):
@@ -174,13 +171,7 @@ class KDiffusionSampler(sd_samplers_common.Sampler):
 
         self.model_wrap_cfg.init_latent = x
         self.last_latent = x
-        self.sampler_extra_args = {
-            'cond': conditioning,
-            'image_cond': image_conditioning,
-            'uncond': unconditional_conditioning,
-            'cond_scale': p.cfg_scale,
-            's_min_uncond': self.s_min_uncond
-        }
+        self.sampler_extra_args = self.make_extra_args(p, conditioning, unconditional_conditioning, image_conditioning)
 
         samples = self.launch_sampling(t_enc + 1, lambda: self.func(self.model_wrap_cfg, xi, extra_args=self.sampler_extra_args, disable=False, callback=self.callback_state, **extra_params_kwargs))
 
@@ -200,16 +191,15 @@ class KDiffusionSampler(sd_samplers_common.Sampler):
             x = x * sigmas[0]
 
         extra_params_kwargs = self.initialize(p)
-        parameters = inspect.signature(self.func).parameters
 
-        if 'n' in parameters:
+        if 'n' in self.func_parameters:
             extra_params_kwargs['n'] = steps
 
-        if 'sigma_min' in parameters:
+        if 'sigma_min' in self.func_parameters:
             extra_params_kwargs['sigma_min'] = self.model_wrap.sigmas[0].item()
             extra_params_kwargs['sigma_max'] = self.model_wrap.sigmas[-1].item()
 
-        if 'sigmas' in parameters:
+        if 'sigmas' in self.func_parameters:
             extra_params_kwargs['sigmas'] = sigmas
 
         if self.config.options.get('brownian_noise', False):
@@ -220,13 +210,7 @@ class KDiffusionSampler(sd_samplers_common.Sampler):
             extra_params_kwargs['solver_type'] = 'heun'
 
         self.last_latent = x
-        self.sampler_extra_args = {
-            'cond': conditioning,
-            'image_cond': image_conditioning,
-            'uncond': unconditional_conditioning,
-            'cond_scale': p.cfg_scale,
-            's_min_uncond': self.s_min_uncond
-        }
+        self.sampler_extra_args = self.make_extra_args(p, conditioning, unconditional_conditioning, image_conditioning)
 
         samples = self.launch_sampling(steps, lambda: self.func(self.model_wrap_cfg, x, extra_args=self.sampler_extra_args, disable=False, callback=self.callback_state, **extra_params_kwargs))
 

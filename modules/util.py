@@ -127,11 +127,11 @@ class MassFileListerCachedDir:
         file_path = os.path.join(self.dirname, filename)
         try:
             stat = os.stat(file_path)
-            entry = (filename, stat.st_mtime, stat.st_ctime)
+            entry = (filename, stat.st_mtime, stat.st_ctime, stat.st_size)
             self.files[filename.lower()] = entry
             self.files_cased[filename] = entry
         except FileNotFoundError as e:
-            print(f'MassFileListerCachedDir.add_entry: "{file_path}" {e}')
+            print(f'MassFileListerCachedDir.update_entry: "{file_path}" {e}')
 
 
 class MassFileLister:
@@ -145,7 +145,7 @@ class MassFileLister:
         Find the metadata for a file at the given path.
 
         Returns:
-            tuple or None: A tuple of (name, mtime, ctime) if the file exists, or None if it does not.
+            tuple or None: A tuple of (name, mtime, ctime, size) if the file exists, or None if it does not.
         """
 
         dirname, filename = os.path.split(path)
@@ -179,7 +179,7 @@ class MassFileLister:
         Get the modification and creation times for a file at the given path.
 
         Returns:
-            tuple: A tuple of (mtime, ctime) if the file exists, or (0, 0) if it does not.
+            tuple: A tuple of (mtime, ctime, size) if the file exists, or (0, 0, 0) if it does not.
         """
 
         stats = self.find(path)

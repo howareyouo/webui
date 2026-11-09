@@ -191,6 +191,9 @@ class CFGDenoiser(torch.nn.Module):
         batch_size = len(conds_list)
         repeats = [len(conds_list[i]) for i in range(batch_size)]
 
+        def expand_rows(t, empty):
+            return torch.cat([torch.stack([t[i] for _ in range(n)]) for i, n in enumerate(repeats)] + [empty])
+
         if shared.sd_model.model.conditioning_key == "crossattn-adm":
             image_uncond = torch.zeros_like(image_cond)
             make_condition_dict = lambda c_crossattn, c_adm: {"c_crossattn": [c_crossattn], "c_adm": c_adm}
@@ -211,9 +214,9 @@ class CFGDenoiser(torch.nn.Module):
                 sigma_in = torch.cat([sigma, sigma])
                 image_cond_in = torch.cat([image_cond, image_uncond])
             else:
-                x_in = torch.cat([torch.stack([x[i] for _ in range(n)]) for i, n in enumerate(repeats)] + [x])
-                sigma_in = torch.cat([torch.stack([sigma[i] for _ in range(n)]) for i, n in enumerate(repeats)] + [sigma])
-                image_cond_in = torch.cat([torch.stack([image_cond[i] for _ in range(n)]) for i, n in enumerate(repeats)] + [image_uncond])
+                x_in = expand_rows(x, x)
+                sigma_in = expand_rows(sigma, sigma)
+                image_cond_in = expand_rows(image_cond, image_uncond)
         else:
             # is_edit_model 时上方 assert 已保证所有 repeats == 1
             x_in = torch.cat([x, x, x])
@@ -244,12 +247,11 @@ class CFGDenoiser(torch.nn.Module):
 
         self.padded_cond_uncond = False
         self.padded_cond_uncond_v0 = False
-        if skip_uncond:
-            pass
-        elif shared.opts.pad_cond_uncond_v0 and tensor.shape[1] != uncond.shape[1]:
-            tensor, uncond = self.pad_cond_uncond_v0(tensor, uncond)
-        elif shared.opts.pad_cond_uncond and tensor.shape[1] != uncond.shape[1]:
-            tensor, uncond = self.pad_cond_uncond(tensor, uncond)
+        if not skip_uncond:
+            if shared.opts.pad_cond_uncond_v0 and tensor.shape[1] != uncond.shape[1]:
+                tensor, uncond = self.pad_cond_uncond_v0(tensor, uncond)
+            elif shared.opts.pad_cond_uncond and tensor.shape[1] != uncond.shape[1]:
+                tensor, uncond = self.pad_cond_uncond(tensor, uncond)
 
         if skip_uncond or tensor.shape[1] == uncond.shape[1]:
             if is_edit_model:

@@ -70,6 +70,12 @@ def unquote(text):
         return text
 
 
+def format_params(params):
+    """the "key: value" text form of an infotext params dict"""
+
+    return ", ".join(k if k == v else f'{k}: {quote(v)}' for k, v in params.items() if v is not None)
+
+
 def image_from_url_text(filedata):
     if filedata is None:
         return None
@@ -339,7 +345,7 @@ def generation_params(p, *, index=0, all_seeds=(), all_subseeds=(), use_main_pro
 def format_infotext(prompt, negative_prompt, params):
     """the text stored with the image"""
 
-    params_text = ", ".join(k if k == v else f'{k}: {quote(v)}' for k, v in params.items() if v is not None)
+    params_text = format_params(params)
     negative_prompt_text = f"\nNegative prompt: {negative_prompt}" if negative_prompt else ""
 
     return f"{prompt}{negative_prompt_text}\n{params_text}".strip()

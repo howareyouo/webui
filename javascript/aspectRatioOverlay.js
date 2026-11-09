@@ -1,7 +1,7 @@
 
 let currentWidth = null;
 let currentHeight = null;
-let arFrameTimeout = setTimeout(function() {}, 0);
+let arFrameTimeout = null;
 
 function dimensionChange(e, is_width, is_height) {
 
@@ -16,18 +16,15 @@ function dimensionChange(e, is_width, is_height) {
         return;
     }
 
-    var targetElement = null;
-
     var tabIndex = get_tab_index('mode_img2img');
-    if (tabIndex == 0) { // img2img
-        targetElement = $('#img2img_image div[data-testid=image] img');
-    } else if (tabIndex == 1) { //Sketch
-        targetElement = $('#img2img_sketch div[data-testid=image] img');
-    } else if (tabIndex == 2) { // Inpaint
-        targetElement = $('#img2maskimg div[data-testid=image] img');
-    } else if (tabIndex == 3) { // Inpaint sketch
-        targetElement = $('#inpaint_sketch div[data-testid=image] img');
-    }
+    var imageSelectors = [
+        '#img2img_image div[data-testid=image] img',
+        '#img2img_sketch div[data-testid=image] img',
+        '#img2maskimg div[data-testid=image] img',
+        '#inpaint_sketch div[data-testid=image] img',
+    ];
+    var imageSelector = imageSelectors[tabIndex];
+    var targetElement = imageSelector ? $(imageSelector) : null;
 
 
     if (targetElement) {

@@ -1,5 +1,4 @@
 import torch
-import inspect
 import sys
 from modules import devices, sd_samplers_common, sd_samplers_timesteps_impl
 from modules.sd_samplers_cfg_denoiser import CFGDenoiser
@@ -84,10 +83,7 @@ class CompVisSampler(sd_samplers_common.Sampler):
         self.model_wrap = self.model_wrap_cfg.inner_model
 
     def get_timesteps(self, p, steps):
-        discard_next_to_last_sigma = self.config is not None and self.config.options.get('discard_next_to_last_sigma', False)
-        if opts.always_discard_next_to_last_sigma and not discard_next_to_last_sigma:
-            discard_next_to_last_sigma = True
-            p.extra_generation_params["Discard penultimate sigma"] = True
+        discard_next_to_last_sigma = self.discard_next_to_last_sigma(p)
 
         steps += 1 if discard_next_to_last_sigma else 0
 
@@ -115,22 +111,15 @@ class CompVisSampler(sd_samplers_common.Sampler):
             xi += noise * opts.img2img_extra_noise * sqrt_alpha_cumprod
 
         extra_params_kwargs = self.initialize(p)
-        parameters = inspect.signature(self.func).parameters
 
-        if 'timesteps' in parameters:
+        if 'timesteps' in self.func_parameters:
             extra_params_kwargs['timesteps'] = timesteps_sched
-        if 'is_img2img' in parameters:
+        if 'is_img2img' in self.func_parameters:
             extra_params_kwargs['is_img2img'] = True
 
         self.model_wrap_cfg.init_latent = x
         self.last_latent = x
-        self.sampler_extra_args = {
-            'cond': conditioning,
-            'image_cond': image_conditioning,
-            'uncond': unconditional_conditioning,
-            'cond_scale': p.cfg_scale,
-            's_min_uncond': self.s_min_uncond
-        }
+        self.sampler_extra_args = self.make_extra_args(p, conditioning, unconditional_conditioning, image_conditioning)
 
         samples = self.launch_sampling(t_enc + 1, lambda: self.func(self.model_wrap_cfg, xi, extra_args=self.sampler_extra_args, disable=False, callback=self.callback_state, **extra_params_kwargs))
 
@@ -143,19 +132,12 @@ class CompVisSampler(sd_samplers_common.Sampler):
         timesteps = self.get_timesteps(p, steps)
 
         extra_params_kwargs = self.initialize(p)
-        parameters = inspect.signature(self.func).parameters
 
-        if 'timesteps' in parameters:
+        if 'timesteps' in self.func_parameters:
             extra_params_kwargs['timesteps'] = timesteps
 
         self.last_latent = x
-        self.sampler_extra_args = {
-            'cond': conditioning,
-            'image_cond': image_conditioning,
-            'uncond': unconditional_conditioning,
-            'cond_scale': p.cfg_scale,
-            's_min_uncond': self.s_min_uncond
-        }
+        self.sampler_extra_args = self.make_extra_args(p, conditioning, unconditional_conditioning, image_conditioning)
         samples = self.launch_sampling(steps, lambda: self.func(self.model_wrap_cfg, x, extra_args=self.sampler_extra_args, disable=False, callback=self.callback_state, **extra_params_kwargs))
 
         self.add_infotext(p)

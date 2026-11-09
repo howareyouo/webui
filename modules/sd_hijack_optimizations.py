@@ -6,6 +6,11 @@ import platform
 import torch
 from torch import einsum
 
+if hasattr(torch.nn, "attention"):
+    from torch.nn.attention import SDPBackend, sdpa_kernel
+else:  # torch < 2.3: only the deprecated torch.backends.cuda.sdp_kernel exists
+    SDPBackend = sdpa_kernel = None
+
 from ldm.util import default
 from einops import rearrange
 
@@ -540,8 +545,16 @@ def scaled_dot_product_attention_forward(self, x, context=None, mask=None, **kwa
     return hidden_states
 
 
+def sdpa_without_mem_efficient():
+    """SDPA restricted to the flash and math backends, no memory-efficient kernel."""
+    if sdpa_kernel is None:  # torch < 2.3
+        return torch.backends.cuda.sdp_kernel(enable_flash=True, enable_math=True, enable_mem_efficient=False)
+
+    return sdpa_kernel([SDPBackend.FLASH_ATTENTION, SDPBackend.MATH])
+
+
 def scaled_dot_product_no_mem_attention_forward(self, x, context=None, mask=None, **kwargs):
-    with torch.backends.cuda.sdp_kernel(enable_flash=True, enable_math=True, enable_mem_efficient=False):
+    with sdpa_without_mem_efficient():
         return scaled_dot_product_attention_forward(self, x, context, mask)
 
 
@@ -650,7 +663,7 @@ def sdp_attnblock_forward(self, x):
 
 
 def sdp_no_mem_attnblock_forward(self, x):
-    with torch.backends.cuda.sdp_kernel(enable_flash=True, enable_math=True, enable_mem_efficient=False):
+    with sdpa_without_mem_efficient():
         return sdp_attnblock_forward(self, x)
 
 

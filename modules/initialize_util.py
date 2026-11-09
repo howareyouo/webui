@@ -71,6 +71,20 @@ def fix_asyncio_event_loop_policy():
 
     asyncio.set_event_loop_policy(AnyThreadEventLoopPolicy())
 
+    # uvicorn 0.36+ returns asyncio.ProactorEventLoop directly on Windows instead of asking the policy, so the
+    # selector loop installed above never reaches the servers. The proactor's _call_connection_lost runs
+    # socket.shutdown() inside the same finally: as close(), so a peer that already sent RST makes it raise,
+    # and the rest of the teardown -- close() and the transport detach -- is skipped. Defer to the policy.
+    try:
+        from uvicorn.loops import asyncio as uvicorn_loops_asyncio
+    except ImportError:
+        return
+
+    def asyncio_loop_factory(use_subprocess=False):
+        return asyncio.get_event_loop_policy().new_event_loop
+
+    uvicorn_loops_asyncio.asyncio_loop_factory = asyncio_loop_factory
+
 
 def restore_config_state_file():
     from modules import shared, config_states

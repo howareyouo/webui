@@ -22,12 +22,6 @@ function showModal(evt, src) {
     updateModalTileBackground()
     lb.hidden = 0
     lb.focus();
-
-    /* show the save button in modal only on txt2img or img2img tabs
-    const tabTxt2Img = $("#tab_txt2img");
-    const tabImg2Img = $("#tab_img2img");
-    $("#modal_save").style.display = (tabTxt2Img.style.display != "none" || tabImg2Img.style.display != "none") ? "inline" : "none"
-    */
 }
 
 function negmod(n, m) {
@@ -78,12 +72,9 @@ function modalImageSwitch(offset) {
 }
 
 function saveImage() {
-    const tabTxt2Img = $("#tab_txt2img");
-    const tabImg2Img = $("#tab_img2img");
-    if (tabTxt2Img.style.display != "none") {
-        $("#save_txt2img").click();
-    } else if (tabImg2Img.style.display != "none") {
-        $("#save_img2img").click();
+    const tab = getActiveTab();
+    if (isGenerateTab(tab)) {
+        _("save_" + tab.label).click();
     } else {
         console.error("missing implementation for saving modal of this type");
     }

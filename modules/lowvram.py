@@ -80,14 +80,13 @@ def setup_for_low_vram(sd_model, use_medvram):
         (sd_model, 'model'),
     ]
 
-    is_sdxl = hasattr(sd_model, 'conditioner')
-    is_sd2 = not is_sdxl and hasattr(sd_model.cond_stage_model, 'model')
+    profile = sd_model.profile
 
     if hasattr(sd_model, 'medvram_fields'):
         to_remain_in_cpu = sd_model.medvram_fields()
-    elif is_sdxl:
+    elif profile.is_sdxl:
         to_remain_in_cpu.append((sd_model, 'conditioner'))
-    elif is_sd2:
+    elif profile.is_sd2:
         to_remain_in_cpu.append((sd_model.cond_stage_model, 'model'))
     else:
         to_remain_in_cpu.append((sd_model.cond_stage_model, 'transformer'))
@@ -121,9 +120,9 @@ def setup_for_low_vram(sd_model, use_medvram):
                 if parent:
                     parents[module] = parent
 
-    elif is_sdxl:
+    elif profile.is_sdxl:
         sd_model.conditioner.register_forward_pre_hook(send_me_to_gpu)
-    elif is_sd2:
+    elif profile.is_sd2:
         sd_model.cond_stage_model.model.register_forward_pre_hook(send_me_to_gpu)
         sd_model.cond_stage_model.model.token_embedding.register_forward_pre_hook(send_me_to_gpu)
         parents[sd_model.cond_stage_model.model] = sd_model.cond_stage_model

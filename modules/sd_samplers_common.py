@@ -189,7 +189,7 @@ def apply_refiner(cfg_denoiser, sigma=None):
         return False
 
     if getattr(cfg_denoiser.p, "enable_hr", False):
-        is_second_pass = cfg_denoiser.p.is_hr_pass
+        is_second_pass = cfg_denoiser.p.hr is not None
 
         if opts.hires_fix_refiner_pass == "first pass" and is_second_pass:
             return False

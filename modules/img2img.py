@@ -6,14 +6,13 @@ import numpy as np
 from PIL import Image, ImageOps, ImageFilter, ImageEnhance, UnidentifiedImageError
 import gradio as gr
 
-from modules import images
+from modules import generation, images
 from modules.infotext_utils import create_override_settings_dict, parse_generation_parameters
 from modules.processing import Processed, StableDiffusionProcessingImg2Img, process_images
-from modules.shared import opts, state
+from modules.shared import state
 from modules.sd_models import get_closet_checkpoint_match
 import modules.shared as shared
 import modules.processing as processing
-from modules.ui import plaintext_to_html
 import modules.scripts
 
 
@@ -189,10 +188,12 @@ def img2img(id_task: str, request: gr.Request, mode: int, prompt: str, negative_
 
     assert 0. <= denoising_strength <= 1., 'can only work with strength in [0.0, 1.0]'
 
+    outpath_samples, outpath_grids = generation.get_outdirs("img2img")
+
     p = StableDiffusionProcessingImg2Img(
         sd_model=shared.sd_model,
-        outpath_samples=opts.outdir_samples or opts.outdir_img2img_samples,
-        outpath_grids=opts.outdir_grids or opts.outdir_img2img_grids,
+        outpath_samples=outpath_samples,
+        outpath_grids=outpath_grids,
         prompt=prompt,
         negative_prompt=negative_prompt,
         styles=prompt_styles,
@@ -222,8 +223,8 @@ def img2img(id_task: str, request: gr.Request, mode: int, prompt: str, negative_
     if shared.opts.enable_console_prompts:
         print(f"\nimg2img: {prompt}", file=shared.progress_print_out)
 
-    with closing(p):
-        if is_batch:
+    if is_batch:
+        with closing(p):
             if img2img_batch_source_type == "upload":
                 assert isinstance(img2img_batch_upload, list) and img2img_batch_upload
                 output_dir = ""
@@ -236,18 +237,9 @@ def img2img(id_task: str, request: gr.Request, mode: int, prompt: str, negative_
 
             if processed is None:
                 processed = Processed(p, [], p.seed, "")
-        else:
-            processed = modules.scripts.scripts_img2img.run(p, *args)
-            if processed is None:
-                processed = process_images(p)
 
-    shared.total_tqdm.clear()
+        shared.total_tqdm.clear()
+    else:
+        processed = generation.run_generation(p)
 
-    generation_info_js = processed.js()
-    if opts.samples_log_stdout:
-        print(generation_info_js)
-
-    if opts.do_not_show_images:
-        processed.images = []
-
-    return processed.images, generation_info_js, plaintext_to_html(processed.info), plaintext_to_html(processed.comments, classname="comments")
+    return generation.ui_results(processed)

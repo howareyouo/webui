@@ -178,14 +178,23 @@ def configure_opts_onchange():
     from modules import shared, sd_models, sd_vae, ui_tempdir, sd_hijack
     from modules.call_queue import wrap_queued_call
 
-    shared.opts.onchange("sd_model_checkpoint", wrap_queued_call(lambda: sd_models.reload_model_weights()), call=False)
-    shared.opts.onchange("sd_vae", wrap_queued_call(lambda: sd_vae.reload_vae_weights()), call=False)
-    shared.opts.onchange("sd_vae_overrides_per_model_preferences", wrap_queued_call(lambda: sd_vae.reload_vae_weights()), call=False)
-    shared.opts.onchange("temp_dir", ui_tempdir.on_tmpdir_changed)
-    shared.opts.onchange("gradio_theme", shared.reload_gradio_theme)
-    shared.opts.onchange("cross_attention_optimization", wrap_queued_call(lambda: sd_hijack.model_hijack.redo_hijack(shared.sd_model)), call=False)
-    shared.opts.onchange("fp8_storage", wrap_queued_call(lambda: sd_models.reload_model_weights()), call=False)
-    shared.opts.onchange("cache_fp16_weight", wrap_queued_call(lambda: sd_models.reload_model_weights(forced_reload=True)), call=False)
+    callbacks = {
+        "sd_model_checkpoint": wrap_queued_call(lambda: sd_models.reload_model_weights()),
+        "sd_vae": wrap_queued_call(lambda: sd_vae.reload_vae_weights()),
+        "sd_vae_overrides_per_model_preferences": wrap_queued_call(lambda: sd_vae.reload_vae_weights()),
+        "temp_dir": ui_tempdir.on_tmpdir_changed,
+        "gradio_theme": shared.reload_gradio_theme,
+        "cross_attention_optimization": wrap_queued_call(lambda: sd_hijack.model_hijack.redo_hijack(shared.sd_model)),
+        "fp8_storage": wrap_queued_call(lambda: sd_models.reload_model_weights()),
+        "cache_fp16_weight": wrap_queued_call(lambda: sd_models.reload_model_weights(forced_reload=True)),
+        "sd_webui_modal_lightbox_icon_opacity": shared.reload_gradio_theme,
+        "sd_webui_modal_lightbox_toolbar_opacity": shared.reload_gradio_theme,
+    }
+    call_at_startup = {"temp_dir", "gradio_theme"}
+
+    for key, func in callbacks.items():
+        shared.opts.onchange(key, func, call=key in call_at_startup)
+
     startup_timer.record("opts onchange")
 
 

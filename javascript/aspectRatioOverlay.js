@@ -12,9 +12,7 @@ function dimensionChange(e, is_width, is_height) {
         currentHeight = e.target.value * 1.0;
     }
 
-    var inImg2img = $("#tab_img2img").style.display == "block";
-
-    if (!inImg2img) {
+    if (getActiveTab()?.label !== "img2img") {
         return;
     }
 
@@ -86,28 +84,24 @@ onAfterUiUpdate(function() {
     if (arPreviewRect) {
         arPreviewRect.style.display = 'none';
     }
-    var tabImg2img = $("#tab_img2img");
-    if (tabImg2img) {
-        var inImg2img = tabImg2img.style.display == "block";
-        if (inImg2img) {
-            let inputs = $$('#img2img_width input, #img2img_height input');
-            inputs.forEach(function(e) {
-                var is_width = e.parentElement.id == "img2img_width";
-                var is_height = e.parentElement.id == "img2img_height";
+    if (getActiveTab()?.label === "img2img") {
+        let inputs = $$('#img2img_width input, #img2img_height input');
+        inputs.forEach(function(e) {
+            var is_width = e.parentElement.id == "img2img_width";
+            var is_height = e.parentElement.id == "img2img_height";
 
-                if (!e.classList.contains('scrollwatch')) {
-                    e.addEventListener('input', function(e) {
-                        dimensionChange(e, is_width, is_height);
-                    });
-                    e.classList.add('scrollwatch');
-                }
-                if (is_width) {
-                    currentWidth = e.value * 1.0;
-                }
-                if (is_height) {
-                    currentHeight = e.value * 1.0;
-                }
-            })
-        }
+            if (!e.classList.contains('scrollwatch')) {
+                e.addEventListener('input', function(e) {
+                    dimensionChange(e, is_width, is_height);
+                });
+                e.classList.add('scrollwatch');
+            }
+            if (is_width) {
+                currentWidth = e.value * 1.0;
+            }
+            if (is_height) {
+                currentHeight = e.value * 1.0;
+            }
+        })
     }
 })

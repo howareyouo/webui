@@ -10,11 +10,15 @@ from modules.shared_cmd_options import cmd_opts
 from modules.paths_internal import script_path
 
 
+default_components = {str: gr.Textbox, int: gr.Number, float: gr.Number, bool: gr.Checkbox}
+"""UI component used for an option that does not pass one, chosen by the type of its default value."""
+
+
 class OptionInfo:
-    def __init__(self, default=None, label="", component=None, component_args=None, onchange=None, section=None, refresh=None, comment_before='', comment_after='', infotext=None, restrict_api=False, category_id=None):
+    def __init__(self, default=None, label="", component=None, component_args=None, onchange=None, section=None, refresh=None, comment_before='', comment_after='', infotext=None, restrict_api=False, category_id=None, restricted=False):
         self.default = default
         self.label = label
-        self.component = component
+        self.component = component if component is not None else default_components.get(type(default))
         self.component_args = component_args
         self.onchange = onchange
         self.section = section
@@ -32,6 +36,9 @@ class OptionInfo:
 
         self.restrict_api = restrict_api
         """If True, the setting will not be accessible via API"""
+
+        self.restricted = restricted
+        """If True, the setting cannot be changed when webui is started with --hide-ui-dir-config"""
 
     def link(self, label, url):
         self.comment_before += f"[<a href='{url}' target='_blank'>{label}</a>]"
@@ -82,10 +89,10 @@ options_builtin_fields = {"data_labels", "data", "restricted_opts", "typemap"}
 class Options:
     typemap = {int: float}
 
-    def __init__(self, data_labels: dict[str, OptionInfo], restricted_opts):
+    def __init__(self, data_labels: dict[str, OptionInfo]):
         self.data_labels = data_labels
         self.data = {k: v.default for k, v in self.data_labels.items() if not v.do_not_save}
-        self.restricted_opts = restricted_opts
+        self.restricted_opts = {k for k, v in self.data_labels.items() if v.restricted}
 
     def __setattr__(self, key, value):
         if key in options_builtin_fields:
@@ -260,6 +267,8 @@ class Options:
 
     def add_option(self, key, info):
         self.data_labels[key] = info
+        if info.restricted:
+            self.restricted_opts.add(key)
         if key not in self.data and not info.do_not_save:
             self.data[key] = info.default
 

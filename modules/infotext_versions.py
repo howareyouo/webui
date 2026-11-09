@@ -23,6 +23,20 @@ def parse_version(text):
         return None
 
 
+def field_applies(field, d):
+    """True unless the infotext comes from a version older than the one the field gained its current meaning in.
+
+    `field` is an infotext_utils.InfotextField; its since_version is read here so that the version comparisons
+    live in this module next to the rest of the backwards compatibility logic.
+    """
+
+    if field.since_version is None:
+        return True
+
+    ver = parse_version(d.get("Version"))
+    return ver is None or ver > field.since_version
+
+
 def backcompat(d):
     """Checks infotext Version field, and enables backwards compatibility options according to it."""
 

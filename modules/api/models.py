@@ -1,10 +1,10 @@
 import inspect
 
-from pydantic import BaseModel, ConfigDict, Field, create_model
+from pydantic import BaseModel, Field, create_model
 from typing import Any, Optional, Literal
 from inflection import underscore
 from modules.processing import StableDiffusionProcessingTxt2Img, StableDiffusionProcessingImg2Img
-from modules.shared import sd_upscalers, opts, parser
+from modules.shared import sd_upscalers, parser, opts
 
 API_NOT_ALLOWED = [
     "self",
@@ -32,6 +32,13 @@ class ModelDef(BaseModel):
     field_type: Any
     field_value: Any
     field_exclude: bool = False
+
+
+class _ApiModelBase(BaseModel):
+    """Base for every generated API model: accept a field's real name as well as its alias."""
+
+    class Config:
+        allow_population_by_field_name = True
 
 
 class PydanticModelGenerator:
@@ -92,7 +99,9 @@ class PydanticModelGenerator:
         fields = {
             d.field: (d.field_type, Field(default=d.field_value, alias=d.field_alias, exclude=d.field_exclude)) for d in self._model_def
         }
-        DynamicModel = create_model(self._model_name, __config__=ConfigDict(populate_by_name=True), **fields)
+        # pydantic 1.10 cannot take __config__=ConfigDict(...) here: ConfigDict is a plain dict there, and
+        # merge_field_infos dies with "metaclass conflict". A base class carries the same config on both versions.
+        DynamicModel = create_model(self._model_name, __base__=_ApiModelBase, **fields)
         return DynamicModel
 
 StableDiffusionTxt2ImgProcessingAPI = PydanticModelGenerator(
@@ -204,17 +213,30 @@ class TrainResponse(BaseModel):
 class CreateResponse(BaseModel):
     info: str = Field(title="Create info", description="Response string from create embedding or hypernetwork task.")
 
-fields = {}
-for key, metadata in opts.data_labels.items():
-    value = opts.data.get(key)
-    optType = opts.typemap.get(type(metadata.default), type(metadata.default)) if metadata.default else Any
+_options_model_cache = (0, None)
 
-    if metadata is not None:
-        fields.update({key: (Optional[optType], Field(default=metadata.default, description=metadata.label))})
-    else:
-        fields.update({key: (Optional[optType], Field())})
 
-OptionsModel = create_model("Options", **fields)
+def options_model():
+    """Schema for /sdapi/v1/options, built on first request.
+
+    Building a model with ~300 fields costs ~9ms, so it is cached and only rebuilt when
+    the set of settings changes (extensions register new ones after startup).
+    """
+    global _options_model_cache
+
+    if _options_model_cache[0] == len(opts.data_labels):
+        return _options_model_cache[1]
+
+    fields = {}
+    for key, metadata in opts.data_labels.items():
+        default = metadata.default
+        # a None default has no type of its own; leaving it as Any keeps the field open instead of
+        # pinning it to NoneType, which would reject every real value (e.g. sd_model_checkpoint)
+        field_type = opts.typemap.get(type(default), type(default)) if default is not None else Any
+        fields[key] = (Optional[field_type], Field(default=default, description=metadata.label))
+
+    _options_model_cache = (len(fields), create_model("Options", **fields))
+    return _options_model_cache[1]
 
 flags = {}
 _options = vars(parser)['_option_string_actions']

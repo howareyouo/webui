@@ -6,9 +6,13 @@ import os.path
 import gradio as gr
 
 from modules import infotext_utils, images, sysinfo, errors, ui_extra_networks
+from modules.ui_common import create_refresh_button
 
 
 class UserMetadataEditor:
+    # Dropdowns appended below the default editor fields; each is a dict with the user metadata
+    # "key" it edits, "label"/"elem_id"/"value", a "choices" callable and optional "refresh" callable.
+    extra_fields = ()
 
     def __init__(self, ui, tabname, page):
         self.ui = ui
@@ -31,6 +35,8 @@ class UserMetadataEditor:
         self.button_cancel = None
         self.button_replace_preview = None
         self.button_save = None
+
+        self.extra_field_components = []
 
     def get_user_metadata(self, name):
         item = self.page.items.get(name, {})
@@ -126,7 +132,14 @@ class UserMetadataEditor:
 
         table = '<table class="file-metadata">' + "".join(f"<tr><th>{name}</th><td>{value}</td></tr>" for name, value in params if value is not None) + '</table>'
 
-        return html.escape(name), user_metadata.get('description', ''), table, self.get_card_html(name), user_metadata.get('notes', '')
+        return [
+            html.escape(name),
+            user_metadata.get('description', ''),
+            table,
+            self.get_card_html(name),
+            user_metadata.get('notes', ''),
+            *[user_metadata.get(field["key"], '') for field in self.extra_fields],
+        ]
 
     def write_user_metadata(self, name, metadata):
         item = self.page.items.get(name, {})
@@ -138,30 +151,44 @@ class UserMetadataEditor:
             json.dump(metadata, file, indent=4, ensure_ascii=False)
         self.page.lister.update_file_entry(metadata_path)
 
-    def save_user_metadata(self, name, desc, notes):
+    def save_user_metadata(self, name, desc, notes, *extra_values):
         user_metadata = self.get_user_metadata(name)
         user_metadata["description"] = desc
         user_metadata["notes"] = notes
+        for field, value in zip(self.extra_fields, extra_values):
+            user_metadata[field["key"]] = value
 
         self.write_user_metadata(name, user_metadata)
 
     def setup_save_handler(self, button, func, components):
         button\
             .click(fn=func, inputs=[self.edit_name_input, *components], outputs=[])\
-            .then(fn=None, _js="function(name){closePopup(); extraNetworksRefreshSingleCard(" + json.dumps(self.page.name) + "," + json.dumps(self.tabname) + ", name);}", inputs=[self.edit_name_input], outputs=[])
+            .then(fn=None, _js="function(name){closePopup(); extraNetworksRefreshSingleCard(" + json.dumps(self.page.name) + "," + json.dumps(self.tabname) + ", name, " + json.dumps(self.page.extra_networks_tabname) + ");}", inputs=[self.edit_name_input], outputs=[])
+
+    def create_extra_fields(self):
+        for field in self.extra_fields:
+            with gr.Row():
+                component = gr.Dropdown(choices=field["choices"](), value=field.get("value", ''), label=field["label"], elem_id=field["elem_id"])
+
+                refresh = field.get("refresh")
+                if refresh is not None:
+                    create_refresh_button(component, refresh, lambda field=field: {"choices": field["choices"]()}, f"{field['elem_id']}_refresh")
+
+                self.extra_field_components.append(component)
 
     def create_editor(self):
         self.create_default_editor_elems()
+        self.create_extra_fields()
 
         self.edit_notes = gr.TextArea(label='Notes', lines=4)
 
         self.create_default_buttons()
 
         self.button_edit\
-            .click(fn=self.put_values_into_components, inputs=[self.edit_name_input], outputs=[self.edit_name, self.edit_description, self.html_filedata, self.html_preview, self.edit_notes])\
+            .click(fn=self.put_values_into_components, inputs=[self.edit_name_input], outputs=[self.edit_name, self.edit_description, self.html_filedata, self.html_preview, self.edit_notes, *self.extra_field_components])\
             .then(fn=lambda: gr.update(visible=True), inputs=[], outputs=[self.box])
 
-        self.setup_save_handler(self.button_save, self.save_user_metadata, [self.edit_description, self.edit_notes])
+        self.setup_save_handler(self.button_save, self.save_user_metadata, [self.edit_description, self.edit_notes, *self.extra_field_components])
 
     def create_ui(self):
         with gr.Box(visible=False, elem_id=self.id_part, elem_classes="edit-user-metadata") as box:
@@ -199,7 +226,7 @@ class UserMetadataEditor:
             outputs=[self.html_preview, self.html_status]
         ).then(
             fn=None,
-            _js="function(name){extraNetworksRefreshSingleCard(" + json.dumps(self.page.name) + "," + json.dumps(self.tabname) + ", name);}",
+            _js="function(name){extraNetworksRefreshSingleCard(" + json.dumps(self.page.name) + "," + json.dumps(self.tabname) + ", name, " + json.dumps(self.page.extra_networks_tabname) + ");}",
             inputs=[self.edit_name_input],
             outputs=[]
         )

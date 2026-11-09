@@ -17,28 +17,12 @@ function debounce(func, timeout = 150) {
     }
 }
 
-/**
- * Get the currently selected top-level UI tab button (e.g. the button that says "Extras").
- */
-function getUICurrentTab() {
-    return $('#tabs > .tab-nav .selected')
-}
-
-/**
- * Get the first currently visible top-level UI tab content (e.g. the div hosting the "txt2img" UI).
- */
-function getUICurrentTabContent() {
-    return $('#tabs > .tabitem[style$="block;"]')
-}
-
 var uiUpdateCallbacks = [];
 var uiAfterUpdateCallbacks = [];
 var uiLoadedCallbacks = [];
-var uiTabChangeCallbacks = [];
 var optionsChangedCallbacks = [];
 var optionsAvailableCallbacks = [];
 var uiAfterUpdateTimeout = null;
-var uiCurrentTab = null;
 
 /**
  * Register callback to be called at each UI update.
@@ -66,14 +50,6 @@ function onAfterUiUpdate(callback) {
  */
 function onUiLoaded(callback) {
     uiLoadedCallbacks.push(callback);
-}
-
-/**
- * Register callback to be called when the UI tab is changed.
- * The callback receives no arguments.
- */
-function onUiTabChange(callback) {
-    uiTabChangeCallbacks.push(callback);
 }
 
 /**
@@ -130,11 +106,6 @@ document.on("DOMContentLoaded", function() {
     let mutationObserver = new MutationObserver(function (m) {
         executeCallbacks(uiUpdateCallbacks, m)
         scheduleAfterUiUpdateCallbacks()
-        let newTab = getUICurrentTab()?.textContent.trim()
-        if (newTab && (newTab !== uiCurrentTab)) {
-            uiCurrentTab = newTab
-            executeCallbacks(uiTabChangeCallbacks)
-        }
     })
     mutationObserver.observe(gradioApp(), {childList: true, subtree: true});
 });
@@ -197,15 +168,15 @@ function createElementFromHtml(html) {
   }
 
 function doGenerate(e) {
-    _(uiCurrentTab + '_generate')?.click()
+    _(tabElemId(getActiveTab(), 'generate'))?.click()
     if (e) {
         e.stopPropagation()
         e.cancelable && e.preventDefault()
     }
 }
 
-function generationInfo(tab, key) {
-    let el = $(`#generation_info_${tab} textarea`)
+function generationInfo(tabname, key) {
+    let el = $(`#generation_info_${tabname} textarea`)
     if (el.value) {
         let o = JSON.parse(el.value)
         return key ? o[key] : o
@@ -214,21 +185,23 @@ function generationInfo(tab, key) {
 }
 
 function toggleSeed(reuse) {
-    let input = $(`#${uiCurrentTab}_seed input`)
+    const tab = getActiveTab()
+    let input = $(`#${tabElemId(tab, 'seed')} input`)
     let seed = -1
     if (reuse == undefined && input.value == -1) {
-        seed = generationInfo(uiCurrentTab, 'seed')
+        seed = generationInfo(tab.label, 'seed')
     } else if (reuse) {
         seed = input.value
         if (seed == -1) {
-            seed = generationInfo(uiCurrentTab, 'seed')
+            seed = generationInfo(tab.label, 'seed')
         }
     }
     updateInput(input, seed)
 }
 
 function toggleHr(enable) {
-    let input = $(`#${uiCurrentTab}_hr-checkbox input`)
+    const tab = getActiveTab()
+    let input = $(`#${tabElemId(tab, 'hr-checkbox')} input`)
     enable = enable == undefined ? !input.checked : enable
     input.checked = enable
     updateInput(input)
@@ -244,7 +217,8 @@ function isEditable(el) {
  */
 on('keydown', e => {
     let el = e.target
-    let imgtab = uiCurrentTab?.endsWith('2img')
+    const tab = getActiveTab()
+    let imgtab = isGenerateTab(tab)
     let editable = isEditable(el)
     let genable = imgtab && !editable && !e.ctrlKey
     if (e.altKey) e.preventDefault()
@@ -288,8 +262,8 @@ on('keydown', e => {
             break
         default:
             if (!editable && !isNaN(e.key) && !e.ctrlKey) {
-                let tab = (imgtab ? `#${uiCurrentTab}_extra_tabs` : '#tabs') + `>.tab-nav>button:nth-child(${e.key})`
-                $(tab)?.click()
+                let tabnav = (imgtab ? `#${tabElemId(tab, 'extra_tabs')}` : '#tabs') + `>.tab-nav>button:nth-child(${e.key})`
+                $(tabnav)?.click()
             }
     }
 }, true)

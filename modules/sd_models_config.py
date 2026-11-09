@@ -3,6 +3,7 @@ import os
 import torch
 
 from modules import shared, paths, sd_disable_initialization, devices
+from modules.sd_model_profile import detect_profile
 
 sd_configs_path = shared.sd_configs_path
 sd_repo_configs_path = os.path.join(paths.paths['Stable Diffusion'], "configs", "stable-diffusion")
@@ -90,41 +91,38 @@ def is_using_v_parameterization_for_sd2(state_dict, filename=""):
 
 
 def guess_model_config_from_state_dict(sd, filename):
-    sd2_cond_proj_weight = sd.get('cond_stage_model.model.transformer.resblocks.0.attn.in_proj_weight', None)
-    diffusion_model_input = sd.get('model.diffusion_model.input_blocks.0.0.weight', None)
-    sd2_variations_weight = sd.get('embedder.model.ln_final.weight', None)
+    profile = detect_profile(sd)
 
-    if "model.diffusion_model.x_embedder.proj.weight" in sd:
+    if profile.is_sd3:
         return config_sd3
 
-    if sd.get('conditioner.embedders.1.model.ln_final.weight', None) is not None:
-        if diffusion_model_input.shape[1] == 9:
-            return config_sdxl_inpainting
-        else:
-            return config_sdxl
-
-    if sd.get('conditioner.embedders.0.model.ln_final.weight', None) is not None:
+    if profile.is_sdxl:
+        if sd.get('conditioner.embedders.1.model.ln_final.weight', None) is not None:
+            return config_sdxl_inpainting if profile.inpaint else config_sdxl
         return config_sdxl_refiner
-    elif sd.get('depth_model.model.pretrained.act_postprocess3.0.project.0.bias', None) is not None:
+
+    if sd.get('depth_model.model.pretrained.act_postprocess3.0.project.0.bias', None) is not None:
         return config_depth_model
-    elif sd2_variations_weight is not None and sd2_variations_weight.shape[0] == 768:
-        return config_unclip
-    elif sd2_variations_weight is not None and sd2_variations_weight.shape[0] == 1024:
-        return config_unopenclip
 
-    if sd2_cond_proj_weight is not None and sd2_cond_proj_weight.shape[1] == 1024:
-        if diffusion_model_input.shape[1] == 9:
+    sd2_variations_weight = sd.get('embedder.model.ln_final.weight', None)
+    if sd2_variations_weight is not None:
+        if sd2_variations_weight.shape[0] == 768:
+            return config_unclip
+        if sd2_variations_weight.shape[0] == 1024:
+            return config_unopenclip
+
+    if profile.is_sd2:
+        if profile.inpaint:
             return config_sd2_inpainting
-        elif is_using_v_parameterization_for_sd2(sd, filename):
+        if is_using_v_parameterization_for_sd2(sd, filename):
             return config_sd2v
-        else:
-            return config_sd2
+        return config_sd2
 
-    if diffusion_model_input is not None:
-        if diffusion_model_input.shape[1] == 9:
-            return config_inpainting
-        if diffusion_model_input.shape[1] == 8:
-            return config_instruct_pix2pix
+    if profile.inpaint:
+        return config_inpainting
+
+    if profile.conditioning_key == 'hybrid':
+        return config_instruct_pix2pix
 
     if sd.get('cond_stage_model.roberta.embeddings.word_embeddings.weight', None) is not None:
         if sd.get('cond_stage_model.transformation.weight').size()[0] == 1024:

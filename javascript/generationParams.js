@@ -16,10 +16,12 @@ onAfterUiUpdate(function() {
 });
 
 let modalObserver = new MutationObserver(function(mutations) {
+    const tab = getActiveTab();
+    if (!isGenerateTab(tab)) return;
+
     mutations.forEach(function(mutationRecord) {
-        let selectedTab = $('#tabs div button.selected')?.textContent.trim();
-        if (mutationRecord.target.style.display === 'none' && (selectedTab === 'txt2img' || selectedTab === 'img2img')) {
-            _(selectedTab + "_generation_info_button")?.click();
+        if (mutationRecord.target.style.display === 'none') {
+            _(tabElemId(tab, "generation_info_button"))?.click();
         }
     });
 });

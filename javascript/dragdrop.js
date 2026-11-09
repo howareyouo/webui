@@ -84,7 +84,7 @@ window.document.addEventListener('drop', async e => {
         e.stopPropagation();
         e.preventDefault();
 
-        const isImg2img = get_tab_index('tabs') == 1;
+        const isImg2img = getActiveTab()?.label === 'img2img';
         let prompt_image_target = isImg2img ? "img2img_prompt_image" : "txt2img_prompt_image";
 
         const imgParent = gradioApp().getElementById(prompt_image_target);

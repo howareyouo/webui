@@ -8,7 +8,8 @@ function set_theme(theme) {
 }
 
 function all_gallery_buttons() {
-    var allGalleryButtons = $$('#tabs .tabitem[style$="block;"] .gradio-gallery .thumbnails .thumbnail-small')
+    var content = getActiveTabContent();
+    var allGalleryButtons = content ? $$('.gradio-gallery .thumbnails .thumbnail-small', content) : [];
     var visibleGalleryButtons = [];
     allGalleryButtons.forEach(function (elem) {
         if (elem.parentElement.offsetParent) {

@@ -8,7 +8,7 @@ import sys
 
 import gradio as gr
 from modules.paths import data_path
-from modules import shared, ui_tempdir, script_callbacks, processing, infotext_versions, images, prompt_parser, errors
+from modules import shared, ui_tempdir, script_callbacks, infotext_versions, images, prompt_parser, errors, devices
 from PIL import Image
 
 sys.modules['modules.generation_parameters_copypaste'] = sys.modules[__name__]  # alias for old name
@@ -108,13 +108,6 @@ def add_paste_fields(tabname, init_img, fields, override_settings_component=None
 
     paste_fields[tabname] = {"init_img": init_img, "fields": fields, "override_settings_component": override_settings_component}
 
-    # backwards compatibility for existing extensions
-    import modules.ui
-    if tabname == 'txt2img':
-        modules.ui.txt2img_paste_fields = fields
-    elif tabname == 'img2img':
-        modules.ui.img2img_paste_fields = fields
-
 
 def create_buttons(tabs_list):
     buttons = {}
@@ -199,6 +192,159 @@ def send_image_and_dimensions(x):
     return img, w, h
 
 
+class InfotextField:
+    """One infotext key together with the rules both directions of the codec apply to it.
+
+    name          -- the label written into the infotext, e.g. "Clip skip"
+    format        -- callable(p, **kwargs) returning the value create_infotext writes for the field; None for fields
+                     that only the pipeline or extensions write (through p.extra_generation_params)
+    parse         -- callable(name, value, result) storing a parsed "name: value" pair; defaults to parse_size
+    default       -- the value the parser fills in when the infotext lacks the field, or a callable(result) doing the
+                     same for fields that span several keys or depend on another field; None means "absent means unset"
+    since_version -- the version in which the field gained its current meaning, see infotext_versions.field_applies
+    """
+
+    def __init__(self, name, format=None, parse=None, default=None, since_version=None):
+        self.name = name
+        self.format = format
+        self.parse = parse or parse_size
+        self.default = default
+        self.since_version = since_version
+
+
+def format_size(width, height):
+    """size fields are written as a single "WxH" value"""
+    return f"{width}x{height}"
+
+
+def parse_size(name, value, res):
+    """reading half of format_size: "Size: 512x512" is stored as res["Size-1"] and res["Size-2"], anything else as is"""
+
+    m = re_imagesize.match(value)
+    if m is None:
+        res[name] = value
+    else:
+        res[f"{name}-1"] = m.group(1)
+        res[f"{name}-2"] = m.group(2)
+
+
+def _clip_skip(p, **kwargs):
+    clip_skip = getattr(p, 'clip_skip', shared.opts.CLIP_stop_at_last_layers)
+    return None if clip_skip <= 1 else clip_skip
+
+
+def _ensd(p, **kwargs):
+    if shared.opts.eta_noise_seed_delta == 0:
+        return None
+
+    from modules import sd_samplers_common  # imported here to keep sd_samplers_common off this module's import cycle
+
+    return shared.opts.eta_noise_seed_delta if sd_samplers_common.is_sampler_using_eta_noise_seed_delta(p) else None
+
+
+def _token_merging_ratio(p, **kwargs):
+    return p.get_token_merging_ratio() or None
+
+
+def _token_merging_ratio_hr(p, **kwargs):
+    ratio = p.get_token_merging_ratio(for_hr=True)
+    return ratio if getattr(p, 'enable_hr', False) and ratio != 0 else None
+
+
+def _default_hires_resize(res):
+    res.setdefault("Hires resize-1", 0)
+    res.setdefault("Hires resize-2", 0)
+
+
+def _default_cache_fp16_weight(res):
+    if res["FP8 weight"] != "Disable":
+        res.setdefault("Cache FP16 weight for LoRA", False)
+
+
+def _default_emphasis(res):
+    if "Emphasis" in res:
+        return
+
+    prompt_attention = prompt_parser.parse_prompt_attention(res["Prompt"]) + prompt_parser.parse_prompt_attention(res["Negative prompt"])
+    if len(prompt_attention) != len([p for p in prompt_attention if p[1] == 1.0 or p[0] == 'BREAK']):
+        res["Emphasis"] = "Original"
+
+
+infotext_fields = [
+    # what create_infotext writes, in the order it appears in the infotext; extensions may override or add fields
+    InfotextField("Steps", lambda p, **kwargs: p.steps),
+    InfotextField("Sampler", lambda p, **kwargs: p.sampler_name),
+    InfotextField("Schedule type", lambda p, **kwargs: p.scheduler, default="Automatic"),
+    InfotextField("CFG scale", lambda p, **kwargs: p.cfg_scale),
+    InfotextField("Image CFG scale", lambda p, **kwargs: getattr(p, 'image_cfg_scale', None)),
+    InfotextField("Seed", lambda p, index, all_seeds, use_main_prompt, **kwargs: p.all_seeds[0] if use_main_prompt else all_seeds[index]),
+    InfotextField("Face restoration", lambda p, **kwargs: shared.opts.face_restoration_model if p.restore_faces else None),
+    InfotextField("Size", lambda p, **kwargs: format_size(p.width, p.height), parse=parse_size),
+    InfotextField("Model hash", lambda p, **kwargs: p.sd_model_hash if shared.opts.add_model_hash_to_info else None),
+    InfotextField("Model", lambda p, **kwargs: p.sd_model_name if shared.opts.add_model_name_to_info else None),
+    InfotextField("FP8 weight", lambda p, **kwargs: shared.opts.fp8_storage if devices.fp8 else None, default="Disable"),
+    InfotextField("Cache FP16 weight for LoRA", lambda p, **kwargs: shared.opts.cache_fp16_weight if devices.fp8 else None, default=_default_cache_fp16_weight),
+    InfotextField("VAE hash", lambda p, **kwargs: p.sd_vae_hash if shared.opts.add_vae_hash_to_info else None),
+    InfotextField("VAE", lambda p, **kwargs: p.sd_vae_name if shared.opts.add_vae_name_to_info else None),
+    InfotextField("Variation seed", lambda p, index, all_subseeds, use_main_prompt, **kwargs: None if p.subseed_strength == 0 else (p.all_subseeds[0] if use_main_prompt else all_subseeds[index])),
+    InfotextField("Variation seed strength", lambda p, **kwargs: None if p.subseed_strength == 0 else p.subseed_strength),
+    InfotextField("Seed resize from", lambda p, **kwargs: None if p.seed_resize_from_w <= 0 or p.seed_resize_from_h <= 0 else format_size(p.seed_resize_from_w, p.seed_resize_from_h), parse=parse_size),
+    InfotextField("Denoising strength", lambda p, **kwargs: p.extra_generation_params.get("Denoising strength")),
+    InfotextField("Conditional mask weight", lambda p, **kwargs: getattr(p, "inpainting_mask_weight", shared.opts.inpainting_mask_weight) if p.is_using_inpainting_conditioning else None),
+    InfotextField("Clip skip", _clip_skip, default="1"),
+    InfotextField("ENSD", _ensd),
+    InfotextField("Token merging ratio", _token_merging_ratio),
+    InfotextField("Token merging ratio hr", _token_merging_ratio_hr),
+    InfotextField("Init image hash", lambda p, **kwargs: getattr(p, 'init_img_hash', None)),
+    InfotextField("RNG", lambda p, **kwargs: shared.opts.randn_source if shared.opts.randn_source != "GPU" else None, default="GPU"),
+    InfotextField("Tiling", lambda p, **kwargs: "True" if p.tiling else None),
+
+    # fields older infotexts leave out; the parser fills in what the older default was
+    InfotextField("Hires resize", parse=parse_size, default=_default_hires_resize),
+    InfotextField("Hires sampler", default="Use same sampler"),
+    InfotextField("Hires schedule type", default="Use same scheduler"),
+    InfotextField("Hires checkpoint", default="Use same checkpoint"),
+    InfotextField("Hires prompt", default="", since_version=infotext_versions.v180_hr_styles),
+    InfotextField("Hires negative prompt", default="", since_version=infotext_versions.v180_hr_styles),
+    InfotextField("Mask mode", default="Inpaint masked"),
+    InfotextField("Masked content", default='original'),
+    InfotextField("Inpaint area", default="Whole picture"),
+    InfotextField("Masked area padding", default=32),
+    InfotextField("Schedule max sigma", default=0),
+    InfotextField("Schedule min sigma", default=0),
+    InfotextField("Schedule rho", default=0),
+    InfotextField("VAE Encoder", default="Full"),
+    InfotextField("VAE Decoder", default="Full"),
+    InfotextField("Emphasis", default=_default_emphasis),
+    InfotextField("Refiner switch by sampling steps", default=False),
+]
+
+infotext_fields_by_name = {field.name: field for field in infotext_fields}
+
+
+def generation_params(p, *, index=0, all_seeds=(), all_subseeds=(), use_main_prompt=False):
+    """the infotext fields for one image, with p.extra_generation_params applied last so extensions can override
+    and add fields; Version and User are left to create_infotext, which has to put them after the extension fields
+    """
+
+    params = {
+        field.name: field.format(p, index=index, all_seeds=all_seeds, all_subseeds=all_subseeds, use_main_prompt=use_main_prompt)
+        for field in infotext_fields if field.format is not None
+    }
+    params.update(p.extra_generation_params)
+
+    return params
+
+
+def format_infotext(prompt, negative_prompt, params):
+    """the text stored with the image"""
+
+    params_text = ", ".join(k if k == v else f'{k}: {quote(v)}' for k, v in params.items() if v is not None)
+    negative_prompt_text = f"\nNegative prompt: {negative_prompt}" if negative_prompt else ""
+
+    return f"{prompt}{negative_prompt_text}\n{params_text}".strip()
+
+
 def restore_old_hires_fix_params(res):
     """for infotexts that specify old First pass size parameter, convert it into
     width, height, and hr scale"""
@@ -223,6 +369,8 @@ def restore_old_hires_fix_params(res):
     height = int(res.get("Size-2", 512))
 
     if firstpass_width == 0 or firstpass_height == 0:
+        from modules import processing
+
         firstpass_width, firstpass_height = processing.old_hires_fix_first_pass_dimensions(width, height)
 
     res['Size-1'] = firstpass_width
@@ -271,12 +419,8 @@ Steps: 20, Sampler: Euler a, CFG scale: 7, Seed: 965400086, Size: 512x512, Model
             if v[0] == '"' and v[-1] == '"':
                 v = unquote(v)
 
-            m = re_imagesize.match(v)
-            if m is not None:
-                res[f"{k}-1"] = m.group(1)
-                res[f"{k}-2"] = m.group(2)
-            else:
-                res[k] = v
+            field = infotext_fields_by_name.get(k)
+            (field.parse if field else parse_size)(k, v, res)
         except Exception:
             print(f"Error parsing \"{k}: {v}\"")
 
@@ -285,7 +429,7 @@ Steps: 20, Sampler: Euler a, CFG scale: 7, Seed: 965400086, Size: 512x512, Model
         found_styles, prompt_no_styles, negative_prompt_no_styles = shared.prompt_styles.extract_styles_from_prompt(prompt, negative_prompt)
 
         same_hr_styles = True
-        if ("Hires prompt" in res or "Hires negative prompt" in res) and (infotext_ver > infotext_versions.v180_hr_styles if (infotext_ver := infotext_versions.parse_version(res.get("Version"))) else True):
+        if ("Hires prompt" in res or "Hires negative prompt" in res) and infotext_versions.field_applies(infotext_fields_by_name["Hires prompt"], res):
             hr_prompt, hr_negative_prompt = res.get("Hires prompt", prompt), res.get("Hires negative prompt", negative_prompt)
             hr_found_styles, hr_prompt_no_styles, hr_negative_prompt_no_styles = shared.prompt_styles.extract_styles_from_prompt(hr_prompt, hr_negative_prompt)
             if same_hr_styles := found_styles == hr_found_styles:
@@ -300,83 +444,20 @@ Steps: 20, Sampler: Euler a, CFG scale: 7, Seed: 965400086, Size: 512x512, Model
     res["Prompt"] = prompt
     res["Negative prompt"] = negative_prompt
 
-    # Missing CLIP skip means it was set to 1 (the default)
-    if "Clip skip" not in res:
-        res["Clip skip"] = "1"
+    for field in infotext_fields:
+        if field.default is None:
+            continue
+
+        if callable(field.default):
+            field.default(res)
+        else:
+            res.setdefault(field.name, field.default)
 
     hypernet = res.get("Hypernet", None)
     if hypernet is not None:
         res["Prompt"] += f"""<hypernet:{hypernet}:{res.get("Hypernet strength", "1.0")}>"""
 
-    if "Hires resize-1" not in res:
-        res["Hires resize-1"] = 0
-        res["Hires resize-2"] = 0
-
-    if "Hires sampler" not in res:
-        res["Hires sampler"] = "Use same sampler"
-
-    if "Hires schedule type" not in res:
-        res["Hires schedule type"] = "Use same scheduler"
-
-    if "Hires checkpoint" not in res:
-        res["Hires checkpoint"] = "Use same checkpoint"
-
-    if "Hires prompt" not in res:
-        res["Hires prompt"] = ""
-
-    if "Hires negative prompt" not in res:
-        res["Hires negative prompt"] = ""
-
-    if "Mask mode" not in res:
-        res["Mask mode"] = "Inpaint masked"
-
-    if "Masked content" not in res:
-        res["Masked content"] = 'original'
-
-    if "Inpaint area" not in res:
-        res["Inpaint area"] = "Whole picture"
-
-    if "Masked area padding" not in res:
-        res["Masked area padding"] = 32
-
     restore_old_hires_fix_params(res)
-
-    # Missing RNG means the default was set, which is GPU RNG
-    if "RNG" not in res:
-        res["RNG"] = "GPU"
-
-    if "Schedule type" not in res:
-        res["Schedule type"] = "Automatic"
-
-    if "Schedule max sigma" not in res:
-        res["Schedule max sigma"] = 0
-
-    if "Schedule min sigma" not in res:
-        res["Schedule min sigma"] = 0
-
-    if "Schedule rho" not in res:
-        res["Schedule rho"] = 0
-
-    if "VAE Encoder" not in res:
-        res["VAE Encoder"] = "Full"
-
-    if "VAE Decoder" not in res:
-        res["VAE Decoder"] = "Full"
-
-    if "FP8 weight" not in res:
-        res["FP8 weight"] = "Disable"
-
-    if "Cache FP16 weight for LoRA" not in res and res["FP8 weight"] != "Disable":
-        res["Cache FP16 weight for LoRA"] = False
-
-    prompt_attention = prompt_parser.parse_prompt_attention(prompt)
-    prompt_attention += prompt_parser.parse_prompt_attention(negative_prompt)
-    prompt_uses_emphasis = len(prompt_attention) != len([p for p in prompt_attention if p[1] == 1.0 or p[0] == 'BREAK'])
-    if "Emphasis" not in res and prompt_uses_emphasis:
-        res["Emphasis"] = "Original"
-
-    if "Refiner switch by sampling steps" not in res:
-        res["Refiner switch by sampling steps"] = False
 
     infotext_versions.backcompat(res)
 
@@ -384,7 +465,6 @@ Steps: 20, Sampler: Euler a, CFG scale: 7, Seed: 965400086, Size: 512x512, Model
         res.pop(key, None)
 
     return res
-
 
 infotext_to_setting_name_mapping = [
 

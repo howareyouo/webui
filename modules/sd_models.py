@@ -3,7 +3,6 @@ import importlib
 import os
 import sys
 import threading
-import enum
 
 import torch
 import re
@@ -13,6 +12,7 @@ from urllib import request
 import ldm.modules.midas as midas
 
 from modules import paths, shared, modelloader, devices, script_callbacks, sd_vae, sd_disable_initialization, errors, hashes, sd_models_config, sd_unet, sd_models_xl, cache, extra_networks, processing, lowvram, sd_hijack, patches
+from modules.sd_model_profile import detect_profile
 from modules.timer import Timer
 from modules.shared import opts
 import tomesd
@@ -26,14 +26,6 @@ checkpoints_list = {}
 checkpoint_aliases = {}
 checkpoint_alisases = checkpoint_aliases  # for compatibility with old name
 checkpoints_loaded = collections.OrderedDict()
-
-
-class ModelType(enum.Enum):
-    SD1 = 1
-    SD2 = 2
-    SDXL = 3
-    SSD = 4
-    SD3 = 5
 
 
 def replace_key(d, key, new_key, value):
@@ -378,35 +370,18 @@ def check_fp8(model):
     return enable_fp8
 
 
-def set_model_type(model, state_dict):
-    model.is_sd1 = False
-    model.is_sd2 = False
-    model.is_sdxl = False
-    model.is_ssd = False
-    model.is_sd3 = False
+def set_model_profile(model, state_dict):
+    profile = detect_profile(state_dict)
+    model.profile = profile
 
-    if "model.diffusion_model.x_embedder.proj.weight" in state_dict:
-        model.is_sd3 = True
-        model.model_type = ModelType.SD3
-    elif hasattr(model, 'conditioner'):
-        model.is_sdxl = True
-
-        if 'model.diffusion_model.middle_block.1.transformer_blocks.0.attn1.to_q.weight' not in state_dict.keys():
-            model.is_ssd = True
-            model.model_type = ModelType.SSD
-        else:
-            model.model_type = ModelType.SDXL
-    elif hasattr(model.cond_stage_model, 'model'):
-        model.is_sd2 = True
-        model.model_type = ModelType.SD2
-    else:
-        model.is_sd1 = True
-        model.model_type = ModelType.SD1
-
-
-def set_model_fields(model):
-    if not hasattr(model, 'latent_channels'):
-        model.latent_channels = 4
+    # the individual fields are kept as plain attributes because extensions read them off the model
+    model.is_sd1 = profile.is_sd1
+    model.is_sd2 = profile.is_sd2
+    model.is_sdxl = profile.is_sdxl
+    model.is_ssd = profile.is_ssd
+    model.is_sd3 = profile.is_sd3
+    model.is_sdxl_inpaint = profile.inpaint and profile.is_sdxl
+    model.latent_channels = profile.latent_channels
 
 
 def load_model_weights(model, checkpoint_info: CheckpointInfo, state_dict, timer):
@@ -423,13 +398,12 @@ def load_model_weights(model, checkpoint_info: CheckpointInfo, state_dict, timer
     if state_dict is None:
         state_dict = get_checkpoint_state_dict(checkpoint_info, timer)
 
-    set_model_type(model, state_dict)
-    set_model_fields(model)
+    set_model_profile(model, state_dict)
 
-    if model.is_sdxl:
+    if model.profile.is_sdxl:
         sd_models_xl.extend_sdxl(model)
 
-    if model.is_ssd:
+    if model.profile.is_ssd:
         sd_hijack.model_hijack.convert_sdxl_to_ssd(model)
 
     if shared.opts.sd_checkpoint_cache > 0:
@@ -446,19 +420,6 @@ def load_model_weights(model, checkpoint_info: CheckpointInfo, state_dict, timer
         model.after_load_weights(state_dict)
 
     del state_dict
-
-    # Set is_sdxl_inpaint flag.
-    # Checks Unet structure to detect inpaint model. The inpaint model's
-    # checkpoint state_dict does not contain the key
-    # 'diffusion_model.input_blocks.0.0.weight'.
-    diffusion_model_input = model.model.state_dict().get(
-        'diffusion_model.input_blocks.0.0.weight'
-    )
-    model.is_sdxl_inpaint = (
-        model.is_sdxl and
-        diffusion_model_input is not None and
-        diffusion_model_input.shape[1] == 9
-    )
 
     if shared.cmd_opts.opt_channelslast:
         model.to(memory_format=torch.channels_last)

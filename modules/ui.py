@@ -29,6 +29,8 @@ import modules.shared as shared
 from modules import prompt_parser
 from modules.sd_hijack import model_hijack
 from modules.infotext_utils import image_from_url_text, PasteField
+# re-exported for extensions and scripts that import these symbols from modules.ui
+from modules.ui_constants import random_symbol, reuse_symbol, paste_symbol, refresh_symbol, save_style_symbol, apply_style_symbol, clear_prompt_symbol, extra_networks_symbol, switch_values_symbol, restore_progress_symbol, detect_image_size_symbol  # noqa: F401
 
 create_setting_component = ui_settings.create_setting_component
 
@@ -65,21 +67,6 @@ def gr_show(visible=True):
 
 sample_img2img = "assets/stable-samples/img2img/sketch-mountains-input.jpg"
 sample_img2img = sample_img2img if os.path.exists(sample_img2img) else None
-
-# Using constants for these since the variation selector isn't visible.
-# Important that they exactly match script.js for tooltip to work.
-random_symbol = '\U0001f3b2\ufe0f'  # 🎲️
-reuse_symbol = '\u267b\ufe0f'  # ♻️
-paste_symbol = '\u2199\ufe0f'  # ↙
-refresh_symbol = '\U0001f504'  # 🔄
-save_style_symbol = '\U0001f4be'  # 💾
-apply_style_symbol = '\U0001f4cb'  # 📋
-clear_prompt_symbol = '\U0001f5d1\ufe0f'  # 🗑️
-extra_networks_symbol = '\U0001F3B4'  # 🎴
-switch_values_symbol = '\U000021C5' # ⇅
-restore_progress_symbol = '\U0001F300' # 🌀
-detect_image_size_symbol = '\U0001F4D0'  # 📐
-
 
 plaintext_to_html = ui_common.plaintext_to_html
 
@@ -142,16 +129,6 @@ def interrogate(image):
 def interrogate_deepbooru(image):
     prompt = deepbooru.model.tag(image)
     return gr.update() if prompt is None else prompt
-
-
-def connect_clear_prompt(button):
-    """Given clear button, prompt, and token_counter objects, setup clear prompt button click event"""
-    button.click(
-        _js="clear_prompt",
-        fn=None,
-        inputs=[],
-        outputs=[],
-    )
 
 
 def update_token_counter(text, steps, styles, *, is_positive=True):
@@ -251,6 +228,34 @@ def create_override_settings_dropdown(tabname, row):
     return dropdown
 
 
+class UiTab:
+    """One tab of the main UI.
+
+    component, label and elem_id are the tuple extensions return from script_callbacks.on_ui_tabs;
+    paste_fields is optional data kept with the tab for code that needs to reach its components.
+    """
+
+    def __init__(self, component, label, elem_id, paste_fields=None):
+        self.component = component
+        self.label = label
+        self.elem_id = elem_id
+        self.paste_fields = paste_fields
+
+
+ui_tabs = []
+
+
+def register_tab(component, label, elem_id, *, paste_fields=None):
+    ui_tabs.append(UiTab(component, label, elem_id, paste_fields))
+
+
+def find_tab(elem_id):
+    for tab in ui_tabs:
+        if tab.elem_id == elem_id:
+            return tab
+    return None
+
+
 def create_ui():
     import modules.img2img
     import modules.txt2img
@@ -258,6 +263,7 @@ def create_ui():
     reload_javascript()
 
     parameters_copypaste.reset()
+    ui_tabs.clear()
 
     settings = ui_settings.UiSettings()
     settings.register_settings()
@@ -1113,24 +1119,21 @@ def create_ui():
 
     settings.create_ui(loadsave, dummy_component)
 
-    interfaces = [
-        (txt2img_interface, "txt2img", "txt2img"),
-        (img2img_interface, "img2img", "img2img"),
-        (extras_interface, "Extras", "extras"),
-        (pnginfo_interface, "PNG Info", "pnginfo"),
-        (modelmerger_ui.blocks, "Checkpoint Merger", "modelmerger"),
-        (train_interface, "Train", "train"),
-    ]
+    register_tab(txt2img_interface, "txt2img", "txt2img", paste_fields=txt2img_paste_fields)
+    register_tab(img2img_interface, "img2img", "img2img", paste_fields=img2img_paste_fields)
+    register_tab(extras_interface, "Extras", "extras")
+    register_tab(pnginfo_interface, "PNG Info", "pnginfo")
+    register_tab(modelmerger_ui.blocks, "Checkpoint Merger", "modelmerger")
+    register_tab(train_interface, "Train", "train")
 
-    interfaces += script_callbacks.ui_tabs_callback()
-    interfaces += [(settings.interface, "Settings", "settings")]
+    # extensions return the same (component, label, elem_id) tuples from script_callbacks.on_ui_tabs
+    for tab in script_callbacks.ui_tabs_callback():
+        register_tab(*tab)
 
-    extensions_interface = ui_extensions.create_ui()
-    interfaces += [(extensions_interface, "Extensions", "extensions")]
+    register_tab(settings.interface, "Settings", "settings")
+    register_tab(ui_extensions.create_ui(), "Extensions", "extensions")
 
-    shared.tab_names = []
-    for _interface, label, _ifid in interfaces:
-        shared.tab_names.append(label)
+    shared.tab_names = [tab.label for tab in ui_tabs]
 
     with gr.Blocks(theme=shared.gradio_theme, analytics_enabled=False, title="Stable Diffusion") as demo:
         settings.add_quicksettings()
@@ -1139,16 +1142,16 @@ def create_ui():
 
         with gr.Tabs(elem_id="tabs") as tabs:
             tab_order = {k: i for i, k in enumerate(opts.ui_tab_order)}
-            sorted_interfaces = sorted(interfaces, key=lambda x: tab_order.get(x[1], 9999))
+            sorted_tabs = sorted(ui_tabs, key=lambda tab: tab_order.get(tab.label, 9999))
 
-            for interface, label, ifid in sorted_interfaces:
-                if label in shared.opts.hidden_tabs:
+            for tab in sorted_tabs:
+                if tab.label in shared.opts.hidden_tabs:
                     continue
-                with gr.TabItem(label, id=ifid, elem_id=f"tab_{ifid}"):
-                    interface.render()
+                with gr.TabItem(tab.label, id=tab.elem_id, elem_id=f"tab_{tab.elem_id}"):
+                    tab.component.render()
 
-                if ifid not in ["extensions", "settings"]:
-                    loadsave.add_block(interface, ifid)
+                if tab.elem_id not in ["extensions", "settings"]:
+                    loadsave.add_block(tab.component, tab.elem_id)
 
             loadsave.add_component(f"webui/Tabs@{tabs.elem_id}", tabs)
 

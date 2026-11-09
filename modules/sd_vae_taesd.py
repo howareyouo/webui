@@ -95,12 +95,8 @@ def download_model(model_path, model_url):
 
 
 def decoder_model():
-    if shared.sd_model.is_sd3:
-        model_name = "taesd3_decoder.pth"
-    elif shared.sd_model.is_sdxl:
-        model_name = "taesdxl_decoder.pth"
-    else:
-        model_name = "taesd_decoder.pth"
+    asset = shared.sd_model.profile.vae_approx_asset
+    model_name = f"taesd{asset}_decoder.pth" if asset else "taesd_decoder.pth"
 
     loaded_model = sd_vae_taesd_models.get(model_name)
 
@@ -109,7 +105,7 @@ def decoder_model():
         download_model(model_path, 'https://github.com/madebyollin/taesd/raw/main/' + model_name)
 
         if os.path.exists(model_path):
-            loaded_model = TAESDDecoder(model_path)
+            loaded_model = TAESDDecoder(model_path, latent_channels=shared.sd_model.profile.latent_channels)
             loaded_model.eval()
             loaded_model.to(devices.device, devices.dtype)
             sd_vae_taesd_models[model_name] = loaded_model
@@ -120,12 +116,8 @@ def decoder_model():
 
 
 def encoder_model():
-    if shared.sd_model.is_sd3:
-        model_name = "taesd3_encoder.pth"
-    elif shared.sd_model.is_sdxl:
-        model_name = "taesdxl_encoder.pth"
-    else:
-        model_name = "taesd_encoder.pth"
+    asset = shared.sd_model.profile.vae_approx_asset
+    model_name = f"taesd{asset}_encoder.pth" if asset else "taesd_encoder.pth"
 
     loaded_model = sd_vae_taesd_models.get(model_name)
 
@@ -134,7 +126,7 @@ def encoder_model():
         download_model(model_path, 'https://github.com/madebyollin/taesd/raw/main/' + model_name)
 
         if os.path.exists(model_path):
-            loaded_model = TAESDEncoder(model_path)
+            loaded_model = TAESDEncoder(model_path, latent_channels=shared.sd_model.profile.latent_channels)
             loaded_model.eval()
             loaded_model.to(devices.device, devices.dtype)
             sd_vae_taesd_models[model_name] = loaded_model

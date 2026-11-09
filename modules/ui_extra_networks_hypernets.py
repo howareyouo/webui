@@ -6,33 +6,30 @@ from modules.hashes import sha256_from_cache
 
 
 class ExtraNetworksPageHypernetworks(ui_extra_networks.ExtraNetworksPage):
+    local_preview_suffix = ".preview"
+
     def __init__(self):
         super().__init__('Hypernetworks')
 
     def refresh(self):
         shared.reload_hypernetworks()
 
-    def create_item(self, name, index=None, enable_filter=True):
+    def describe_item(self, name, index):
         full_path = shared.hypernetworks.get(name)
         if full_path is None:
-            return
+            return None
 
-        path, ext = os.path.splitext(full_path)
+        path = os.path.splitext(full_path)[0]
         sha256 = sha256_from_cache(full_path, f'hypernet/{name}')
-        shorthash = sha256[0:10] if sha256 else None
         search_terms = [self.search_terms_from_path(path)]
         if sha256:
             search_terms.append(sha256)
+
         return {
-            "name": name,
             "filename": full_path,
-            "shorthash": shorthash,
-            "preview": self.find_preview(path),
-            "description": self.find_description(path),
+            "shorthash": sha256[0:10] if sha256 else None,
             "search_terms": search_terms,
             "prompt": quote_js(f"<hypernet:{name}:") + " + opts.extra_networks_default_multiplier + " + quote_js(">"),
-            "local_preview": f"{path}.preview.{shared.opts.samples_format}",
-            "sort_keys": {'default': index, **self.get_sort_keys(path + ext)},
         }
 
     def list_item_names(self):
@@ -40,4 +37,3 @@ class ExtraNetworksPageHypernetworks(ui_extra_networks.ExtraNetworksPage):
 
     def allowed_directories_for_previews(self):
         return [shared.cmd_opts.hypernetwork_dir]
-

@@ -133,6 +133,9 @@ def quote_js(s):
 
 
 class ExtraNetworksPage:
+    # suffix between the item path and the image extension of the preview file written by "Save preview"
+    local_preview_suffix = ""
+
     def __init__(self, title):
         self.title = title
         self.name = title.lower()
@@ -147,8 +150,6 @@ class ExtraNetworksPage:
         self._allowed_dirs_cache = None  # (raw dirs tuple, abspath list)
         # HTML Templates
         self.pane_tpl = shared.html("extra-networks-pane.html")
-        self.pane_content_tree_tpl = shared.html("extra-networks-pane-tree.html")
-        self.pane_content_dirs_tpl = shared.html("extra-networks-pane-dirs.html")
         self.card_tpl = shared.html("extra-networks-card.html")
         self.btn_metadata_tpl = shared.html("extra-networks-metadata-button.html")
         self.btn_edit_item_tpl = shared.html("extra-networks-edit-item-button.html")
@@ -409,8 +410,34 @@ class ExtraNetworksPage:
             }
         )
 
-    def create_item(self, name, index=None):
+    def describe_item(self, name, index):
+        """Returns the fields of a single item that the rest of the item dict cannot be derived from,
+        or None if the item does not exist.
+
+        Must contain "filename". Any other key (name, shorthash, search_terms, local_preview,
+        metadata, onclick, prompt, ...) is optional and overrides the default, other keys are added
+        to the item as-is. Pages that need full control override create_item() instead.
+        """
         raise NotImplementedError()
+
+    def create_item(self, name, index=None, enable_filter=True):
+        fields = self.describe_item(name, index)
+        if fields is None:
+            return None
+
+        filename = fields["filename"]
+        path = os.path.splitext(filename)[0]
+        return {
+            "name": name,
+            "filename": filename,
+            "shorthash": None,
+            "preview": self.find_preview(path),
+            "description": self.find_description(path),
+            "search_terms": [self.search_terms_from_path(filename)],
+            "local_preview": f"{path}{self.local_preview_suffix}.{shared.opts.samples_format}",
+            "sort_keys": {"default": index, **self.get_sort_keys(filename)},
+            **fields,
+        }
 
     def list_item_names(self):
         """Returns the iterable of item names this page lists; subclasses override."""
@@ -425,7 +452,7 @@ class ExtraNetworksPage:
                 yield item
 
     def allowed_directories_for_previews(self):
-        return []
+        raise NotImplementedError()
 
     def get_sort_keys(self, path):
         """

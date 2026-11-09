@@ -9,7 +9,7 @@ from torch import einsum
 from ldm.util import default
 from einops import rearrange
 
-from modules import shared, errors, devices, sub_quadratic_attention
+from modules import shared, errors, devices, patches, sub_quadratic_attention
 from modules.hypernetworks import hypernetwork
 
 import ldm.modules.attention
@@ -18,8 +18,8 @@ import ldm.modules.diffusionmodules.model
 import sgm.modules.attention
 import sgm.modules.diffusionmodules.model
 
-diffusionmodules_model_AttnBlock_forward = ldm.modules.diffusionmodules.model.AttnBlock.forward
-sgm_diffusionmodules_model_AttnBlock_forward = sgm.modules.diffusionmodules.model.AttnBlock.forward
+# both attention backends; every optimizer replaces the same two classes in each of them
+BACKENDS = [ldm, sgm]
 
 
 class SdOptimization:
@@ -37,15 +37,26 @@ class SdOptimization:
     def is_available(self):
         return True
 
+    def targets_for(self, cross_attention_forward, attnblock_forward=None):
+        """The declared (class, attribute, replacement) targets for one optimizer.
+
+        The ldm/sgm pair is generated here, so an optimizer names its two functions once instead of
+        writing four assignments into its own apply()."""
+        res = []
+        for backend in BACKENDS:
+            res.append((backend.modules.attention.CrossAttention, 'forward', cross_attention_forward))
+            if attnblock_forward is not None:
+                res.append((backend.modules.diffusionmodules.model.AttnBlock, 'forward', attnblock_forward))
+        return res
+
+    def targets(self):
+        return []
+
     def apply(self):
-        pass
+        patches.PatchSet(self.name, self.targets()).install()
 
     def undo(self):
-        ldm.modules.attention.CrossAttention.forward = hypernetwork.attention_CrossAttention_forward
-        ldm.modules.diffusionmodules.model.AttnBlock.forward = diffusionmodules_model_AttnBlock_forward
-
-        sgm.modules.attention.CrossAttention.forward = hypernetwork.attention_CrossAttention_forward
-        sgm.modules.diffusionmodules.model.AttnBlock.forward = sgm_diffusionmodules_model_AttnBlock_forward
+        patches.PatchSet(self.name, self.targets()).uninstall()
 
 
 class SdOptimizationXformers(SdOptimization):
@@ -56,11 +67,8 @@ class SdOptimizationXformers(SdOptimization):
     def is_available(self):
         return shared.cmd_opts.force_enable_xformers or (shared.xformers_available and torch.cuda.is_available() and (6, 0) <= torch.cuda.get_device_capability(shared.device) <= (9, 0))
 
-    def apply(self):
-        ldm.modules.attention.CrossAttention.forward = xformers_attention_forward
-        ldm.modules.diffusionmodules.model.AttnBlock.forward = xformers_attnblock_forward
-        sgm.modules.attention.CrossAttention.forward = xformers_attention_forward
-        sgm.modules.diffusionmodules.model.AttnBlock.forward = xformers_attnblock_forward
+    def targets(self):
+        return self.targets_for(xformers_attention_forward, xformers_attnblock_forward)
 
 
 class SdOptimizationSdpNoMem(SdOptimization):
@@ -72,11 +80,8 @@ class SdOptimizationSdpNoMem(SdOptimization):
     def is_available(self):
         return hasattr(torch.nn.functional, "scaled_dot_product_attention") and callable(torch.nn.functional.scaled_dot_product_attention)
 
-    def apply(self):
-        ldm.modules.attention.CrossAttention.forward = scaled_dot_product_no_mem_attention_forward
-        ldm.modules.diffusionmodules.model.AttnBlock.forward = sdp_no_mem_attnblock_forward
-        sgm.modules.attention.CrossAttention.forward = scaled_dot_product_no_mem_attention_forward
-        sgm.modules.diffusionmodules.model.AttnBlock.forward = sdp_no_mem_attnblock_forward
+    def targets(self):
+        return self.targets_for(scaled_dot_product_no_mem_attention_forward, sdp_no_mem_attnblock_forward)
 
 
 class SdOptimizationSdp(SdOptimizationSdpNoMem):
@@ -85,11 +90,8 @@ class SdOptimizationSdp(SdOptimizationSdpNoMem):
     cmd_opt = "opt_sdp_attention"
     priority = 70
 
-    def apply(self):
-        ldm.modules.attention.CrossAttention.forward = scaled_dot_product_attention_forward
-        ldm.modules.diffusionmodules.model.AttnBlock.forward = sdp_attnblock_forward
-        sgm.modules.attention.CrossAttention.forward = scaled_dot_product_attention_forward
-        sgm.modules.diffusionmodules.model.AttnBlock.forward = sdp_attnblock_forward
+    def targets(self):
+        return self.targets_for(scaled_dot_product_attention_forward, sdp_attnblock_forward)
 
 
 class SdOptimizationSubQuad(SdOptimization):
@@ -100,11 +102,8 @@ class SdOptimizationSubQuad(SdOptimization):
     def priority(self):
         return 1000 if shared.device.type == 'mps' else 10
 
-    def apply(self):
-        ldm.modules.attention.CrossAttention.forward = sub_quad_attention_forward
-        ldm.modules.diffusionmodules.model.AttnBlock.forward = sub_quad_attnblock_forward
-        sgm.modules.attention.CrossAttention.forward = sub_quad_attention_forward
-        sgm.modules.diffusionmodules.model.AttnBlock.forward = sub_quad_attnblock_forward
+    def targets(self):
+        return self.targets_for(sub_quad_attention_forward, sub_quad_attnblock_forward)
 
 
 class SdOptimizationV1(SdOptimization):
@@ -113,9 +112,8 @@ class SdOptimizationV1(SdOptimization):
     cmd_opt = "opt_split_attention_v1"
     priority = 10
 
-    def apply(self):
-        ldm.modules.attention.CrossAttention.forward = split_cross_attention_forward_v1
-        sgm.modules.attention.CrossAttention.forward = split_cross_attention_forward_v1
+    def targets(self):
+        return self.targets_for(split_cross_attention_forward_v1)
 
 
 class SdOptimizationInvokeAI(SdOptimization):
@@ -126,9 +124,8 @@ class SdOptimizationInvokeAI(SdOptimization):
     def priority(self):
         return 1000 if shared.device.type != 'mps' and not torch.cuda.is_available() else 10
 
-    def apply(self):
-        ldm.modules.attention.CrossAttention.forward = split_cross_attention_forward_invokeAI
-        sgm.modules.attention.CrossAttention.forward = split_cross_attention_forward_invokeAI
+    def targets(self):
+        return self.targets_for(split_cross_attention_forward_invokeAI)
 
 
 class SdOptimizationDoggettx(SdOptimization):
@@ -136,11 +133,8 @@ class SdOptimizationDoggettx(SdOptimization):
     cmd_opt = "opt_split_attention"
     priority = 90
 
-    def apply(self):
-        ldm.modules.attention.CrossAttention.forward = split_cross_attention_forward
-        ldm.modules.diffusionmodules.model.AttnBlock.forward = cross_attention_attnblock_forward
-        sgm.modules.attention.CrossAttention.forward = split_cross_attention_forward
-        sgm.modules.diffusionmodules.model.AttnBlock.forward = cross_attention_attnblock_forward
+    def targets(self):
+        return self.targets_for(split_cross_attention_forward, cross_attention_attnblock_forward)
 
 
 def list_optimizers(res):

@@ -45,7 +45,7 @@ class ExtraNetworkLora(extra_networks.ExtraNetwork):
         networks.load_networks(names, te_multipliers, unet_multipliers, dyn_dims)
 
         if shared.opts.lora_add_hashes_to_infotext:
-            if not getattr(p, "is_hr_pass", False) or not hasattr(p, "lora_hashes"):
+            if getattr(p, "hr", None) is None or not hasattr(p, "lora_hashes"):
                 p.lora_hashes = {}
 
             for item in networks.loaded_networks:

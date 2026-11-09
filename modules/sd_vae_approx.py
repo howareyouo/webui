@@ -40,12 +40,8 @@ def download_model(model_path, model_url):
 
 
 def model():
-    if shared.sd_model.is_sd3:
-        model_name = "vaeapprox-sd3.pt"
-    elif shared.sd_model.is_sdxl:
-        model_name = "vaeapprox-sdxl.pt"
-    else:
-        model_name = "model.pt"
+    asset = shared.sd_model.profile.vae_approx_asset
+    model_name = f"vaeapprox-sd{asset}.pt" if asset else "model.pt"
 
     loaded_model = sd_vae_approx_models.get(model_name)
 
@@ -58,7 +54,7 @@ def model():
             model_path = os.path.join(paths.models_path, "VAE-approx", model_name)
             download_model(model_path, 'https://github.com/AUTOMATIC1111/stable-diffusion-webui/releases/download/v1.0.0-pre/' + model_name)
 
-        loaded_model = VAEApprox(latent_channels=shared.sd_model.latent_channels)
+        loaded_model = VAEApprox(latent_channels=shared.sd_model.profile.latent_channels)
         loaded_model.load_state_dict(torch.load(model_path, map_location='cpu' if devices.device.type != 'cuda' else None))
         loaded_model.eval()
         loaded_model.to(devices.device, devices.dtype)
@@ -70,7 +66,7 @@ def model():
 def cheap_approximation(sample):
     # https://discuss.huggingface.co/t/decoding-latents-to-rgb-without-upscaling/23204/2
 
-    if shared.sd_model.is_sd3:
+    if shared.sd_model.profile.is_sd3:
         coeffs = [
             [-0.0645,  0.0177,  0.1052], [ 0.0028,  0.0312,  0.0650],
             [ 0.1848,  0.0762,  0.0360], [ 0.0944,  0.0360,  0.0889],
@@ -81,7 +77,7 @@ def cheap_approximation(sample):
             [ 0.0815,  0.0846,  0.1207], [-0.0120, -0.0055, -0.0867],
             [-0.0749, -0.0634, -0.0456], [-0.1418, -0.1457, -0.1259],
         ]
-    elif shared.sd_model.is_sdxl:
+    elif shared.sd_model.profile.is_sdxl:
         coeffs = [
             [ 0.3448,  0.4168,  0.4395],
             [-0.1953, -0.0290,  0.0250],

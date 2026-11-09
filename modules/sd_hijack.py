@@ -3,7 +3,6 @@ from torch.nn.functional import silu
 from types import MethodType
 
 from modules import devices, sd_hijack_optimizations, shared, script_callbacks, errors, sd_unet, patches
-from modules.hypernetworks import hypernetwork
 from modules.shared import cmd_opts
 from modules import sd_hijack_clip, sd_hijack_open_clip, sd_hijack_unet, sd_hijack_xlmr, xlmr, xlmr_m18
 
@@ -20,20 +19,48 @@ import sgm.modules.diffusionmodules.model
 import sgm.modules.diffusionmodules.openaimodel
 import sgm.modules.encoders.modules
 
-attention_CrossAttention_forward = ldm.modules.attention.CrossAttention.forward
-diffusionmodules_model_nonlinearity = ldm.modules.diffusionmodules.model.nonlinearity
-diffusionmodules_model_AttnBlock_forward = ldm.modules.diffusionmodules.model.AttnBlock.forward
+BACKENDS = sd_hijack_optimizations.BACKENDS
 
-# new memory efficient cross attention blocks do not support hypernets and we already
-# have memory efficient cross attention anyway, so this disables SD2.0's memory efficient cross attention
-ldm.modules.attention.MemoryEfficientCrossAttention = ldm.modules.attention.CrossAttention
+
+def register_buffer(self, name, attr):
+    """
+    Fix register buffer bug for Mac OS.
+    """
+
+    if type(attr) == torch.Tensor:
+        if attr.device != devices.device:
+            attr = attr.to(device=devices.device, dtype=(torch.float32 if devices.device.type == 'mps' else None))
+
+    setattr(self, name, attr)
+
+
+# everything hijack() replaces apart from the attention optimizations; installed on import because a model
+# is instantiated (which reads some of these) before it is ever hijacked
+hijack_patches = patches.PatchSet(__name__ + '.hijack', [
+    # silence new console spam from SD2
+    (ldm.modules.attention, 'print', shared.ldm_print),
+    (ldm.modules.diffusionmodules.model, 'print', shared.ldm_print),
+    (ldm.util, 'print', shared.ldm_print),
+    (ldm.models.diffusion.ddpm, 'print', shared.ldm_print),
+    (ldm.modules.diffusionmodules.openaimodel, 'th', sd_hijack_unet.th),
+    (sgm.modules.diffusionmodules.openaimodel, 'th', sd_hijack_unet.th),
+    # new memory efficient cross attention blocks do not support hypernets and we already
+    # have memory efficient cross attention anyway, so this disables SD2.0's memory efficient cross attention
+    (ldm.modules.attention, 'MemoryEfficientCrossAttention', ldm.modules.attention.CrossAttention),
+    (ldm.models.diffusion.ddim.DDIMSampler, 'register_buffer', register_buffer),
+    (ldm.models.diffusion.plms.PLMSSampler, 'register_buffer', register_buffer),
+])
+
+# the part of every attention optimization that is not one of the optimizer's own functions
+optimization_patches = patches.PatchSet(__name__ + '.optimizations', [
+    (backend.modules.diffusionmodules.model, 'nonlinearity', silu) for backend in BACKENDS
+])
+
+# ATTENTION_MODES is read when a model is instantiated, which can happen between undo_hijack() and the
+# following hijack() (see sd_models.reload_model_weights), so this one stays installed for good
 ldm.modules.attention.BasicTransformerBlock.ATTENTION_MODES["softmax-xformers"] = ldm.modules.attention.CrossAttention
 
-# silence new console spam from SD2
-ldm.modules.attention.print = shared.ldm_print
-ldm.modules.diffusionmodules.model.print = shared.ldm_print
-ldm.util.print = shared.ldm_print
-ldm.models.diffusion.ddpm.print = shared.ldm_print
+hijack_patches.install()
 
 optimizers = []
 current_optimizer: sd_hijack_optimizations.SdOptimization = None
@@ -63,18 +90,9 @@ def apply_optimizations(option=None):
 
     if len(optimizers) == 0:
         # a script can access the model very early, and optimizations would not be filled by then
-        current_optimizer = None
         return ''
 
-    ldm.modules.diffusionmodules.model.nonlinearity = silu
-    ldm.modules.diffusionmodules.openaimodel.th = sd_hijack_unet.th
-
-    sgm.modules.diffusionmodules.model.nonlinearity = silu
-    sgm.modules.diffusionmodules.openaimodel.th = sd_hijack_unet.th
-
-    if current_optimizer is not None:
-        current_optimizer.undo()
-        current_optimizer = None
+    optimization_patches.install()
 
     selection = option or shared.opts.cross_attention_optimization
     if selection == "Automatic" and len(optimizers) > 0:
@@ -90,8 +108,9 @@ def apply_optimizations(option=None):
         matching_optimizer = optimizers[0]
 
     if matching_optimizer is not None:
-        matching_optimizer.apply()
+        # set before apply() so that a failing optimizer is undone by the caller too
         current_optimizer = matching_optimizer
+        current_optimizer.apply()
         return current_optimizer.name
     else:
         print("Disabling attention optimization")
@@ -99,13 +118,13 @@ def apply_optimizations(option=None):
 
 
 def undo_optimizations():
-    ldm.modules.diffusionmodules.model.nonlinearity = diffusionmodules_model_nonlinearity
-    ldm.modules.attention.CrossAttention.forward = hypernetwork.attention_CrossAttention_forward
-    ldm.modules.diffusionmodules.model.AttnBlock.forward = diffusionmodules_model_AttnBlock_forward
+    global current_optimizer
 
-    sgm.modules.diffusionmodules.model.nonlinearity = diffusionmodules_model_nonlinearity
-    sgm.modules.attention.CrossAttention.forward = hypernetwork.attention_CrossAttention_forward
-    sgm.modules.diffusionmodules.model.AttnBlock.forward = diffusionmodules_model_AttnBlock_forward
+    if current_optimizer is not None:
+        current_optimizer.undo()
+        current_optimizer = None
+
+    optimization_patches.uninstall()
 
 
 def fix_checkpoint():
@@ -201,6 +220,8 @@ class StableDiffusionModelHijack:
         devices.torch_gc()
 
     def hijack(self, m):
+        hijack_patches.install()
+
         conditioner = getattr(m, 'conditioner', None)
         if conditioner:
             text_cond_models = []
@@ -300,6 +321,7 @@ class StableDiffusionModelHijack:
 
         undo_optimizations()
         undo_weighted_forward(m)
+        hijack_patches.uninstall()
 
         self.apply_circular(False)
         self.layers = None
@@ -389,19 +411,3 @@ def add_circular_option_to_conv_2d():
 
 
 model_hijack = StableDiffusionModelHijack()
-
-
-def register_buffer(self, name, attr):
-    """
-    Fix register buffer bug for Mac OS.
-    """
-
-    if type(attr) == torch.Tensor:
-        if attr.device != devices.device:
-            attr = attr.to(device=devices.device, dtype=(torch.float32 if devices.device.type == 'mps' else None))
-
-    setattr(self, name, attr)
-
-
-ldm.models.diffusion.ddim.DDIMSampler.register_buffer = register_buffer
-ldm.models.diffusion.plms.PLMSSampler.register_buffer = register_buffer

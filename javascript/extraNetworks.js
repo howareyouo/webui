@@ -385,10 +385,10 @@ function extraNetworksEditUserMetadata(event, tabname, extraPage) {
     event.stopPropagation()
 }
 
-function extraNetworksRefreshSingleCard(page, tabname, name) {
+function extraNetworksRefreshSingleCard(page, tabname, name, extra_networks_tabname = page.replace(' ', '_')) {
     requestGet("./sd_extra_networks/get-single-card", { page, tabname, name }, function (data) {
         if (data?.html) {
-            let card = $(`#${tabname}_${page.replace(' ', '_')}_html .card[data-name="${name}"]`)
+            let card = $(`#${tabname}_${extra_networks_tabname}_html .card[data-name="${name}"]`)
             card.replaceWith(createElementFromHtml(data.html))
         }
     })

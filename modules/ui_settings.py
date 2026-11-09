@@ -24,20 +24,12 @@ def create_setting_component(key, is_quicksettings=False):
         return opts.data[key] if key in opts.data else opts.data_labels[key].default
 
     info = opts.data_labels[key]
-    t = type(info.default)
 
     args = info.component_args() if callable(info.component_args) else info.component_args
 
-    if info.component is not None:
-        comp = info.component
-    elif t == str:
-        comp = gr.Textbox
-    elif t == int:
-        comp = gr.Number
-    elif t == bool:
-        comp = gr.Checkbox
-    else:
-        raise Exception(f'bad options item type: {t} for key {key}')
+    comp = info.component
+    if comp is None:
+        raise Exception(f'bad options item type: {type(info.default)} for key {key}: pass component= to OptionInfo or use a str/int/float/bool default')
 
     elem_id = f"setting_{key}"
 

@@ -102,7 +102,7 @@ def get_learned_conditioning_prompt_schedules(prompts, base_steps, hires_steps=N
         class AtStep(lark.Transformer):
             def scheduled(self, args):
                 before, after, _, when, _ = args
-                yield before or () if step <= when else after
+                yield (before or ()) if step <= when else after
             def alternate(self, args):
                 args = ["" if not arg else arg for arg in args]
                 yield args[(step - 1) % len(args)]

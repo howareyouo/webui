@@ -89,7 +89,7 @@ class PydanticModelGenerator:
                 field_alias=fields["key"],
                 field_type=fields["type"],
                 field_value=fields["default"],
-                field_exclude=fields["exclude"] if "exclude" in fields else False))
+                field_exclude=fields.get("exclude", False)))
 
     def generate_model(self):
         """

@@ -2,7 +2,7 @@ import html
 
 import gradio as gr
 
-from modules import prompt_history, svg_icons, ui_js
+from modules import prompt_history, ui_js
 
 
 def render_history(entries):
@@ -25,8 +25,8 @@ def render_history(entries):
                 )
 
             item_class = "prompt-history-item pinned" if pinned else "prompt-history-item"
-            pin_title = "Unpin" if pinned else "Pin"
-            pin_icon = svg_icons.get("pin")
+            pin_label = "Unpin" if pinned else "Pin"
+            pin_class = f"prompt-history-pin{' pinned' if pinned else ''}"
 
             items.append(
                 f'<button type="button" class="{item_class}" title="Double-click to use this prompt">'
@@ -35,9 +35,10 @@ def render_history(entries):
                 f'<span class="prompt-history-text">{html.escape(prompt)}</span>'
                 f'{negative_html}'
                 '</span>'
-                f'<button type="button" class="prompt-history-pin" data-index="{display_index - 1}" title="{pin_title}">'
-                f'<span class="prompt-history-pin-icon">{pin_icon}</span></button>'
-                f'<button type="button" class="prompt-history-delete" data-index="{display_index - 1}" title="Delete">{svg_icons.get("delete")}</button>'
+                '<span class="prompt-history-actions">'
+                f'<button type="button" class="{pin_class}" data-index="{display_index - 1}" title="{pin_label}">{pin_label}</button>'
+                f'<button type="button" class="prompt-history-delete" data-index="{display_index - 1}" title="Delete">Delete</button>'
+                '</span>'
                 '</button>'
             )
         body = f'<div class="prompt-history-list">{"".join(items)}</div>'
@@ -51,7 +52,7 @@ def render_history(entries):
         '<div class="prompt-history-title">Recent prompts</div>'
         '<div class="prompt-history-subtitle">Last 20 txt2img prompts, deduplicated, newest first. Double-click a prompt to use its prompt and negative prompt.</div>'
         '</div>'
-        f'<button type="button" class="prompt-history-close" title="Close">{svg_icons.get("close")}</button>'
+        '<button type="button" class="prompt-history-close" title="Close">✕</button>'
         '</div>'
         f'{body}'
         '</div>'

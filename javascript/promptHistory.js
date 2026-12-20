@@ -7,6 +7,16 @@ document.addEventListener('click', async function (event) {
         return;
     }
 
+    function updateHistoryContent(result) {
+        const contentEl = document.querySelector('#txt2img_prompt_history_content');
+        if (!contentEl || !result || !result.data) return;
+        const listEl = contentEl.querySelector('.prompt-history-list');
+        const scrollTop = listEl ? listEl.scrollTop : 0;
+        contentEl.innerHTML = result.data[0];
+        const newListEl = contentEl.querySelector('.prompt-history-list');
+        if (newListEl) newListEl.scrollTop = scrollTop;
+    }
+
     const pinBtn = target.closest('.prompt-history-pin');
     if (pinBtn) {
         event.stopPropagation();
@@ -18,11 +28,12 @@ document.addEventListener('click', async function (event) {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ data: [index] }),
             });
-            const result = await response.json();
-            const contentEl = document.querySelector('#txt2img_prompt_history_content');
-            if (contentEl && result && result.data) {
-                contentEl.innerHTML = result.data[0];
-            }
+            if (!response.ok) return;
+            const pinned = pinBtn.classList.toggle('pinned');
+            pinBtn.textContent = pinned ? 'Unpin' : 'Pin';
+            pinBtn.title = pinned ? 'Unpin' : 'Pin';
+            const item = pinBtn.closest('.prompt-history-item');
+            if (item) item.classList.toggle('pinned', pinned);
         } catch (e) {
             console.error('Failed to pin prompt history item:', e);
         }
@@ -41,10 +52,7 @@ document.addEventListener('click', async function (event) {
                 body: JSON.stringify({ data: [index] }),
             });
             const result = await response.json();
-            const contentEl = document.querySelector('#txt2img_prompt_history_content');
-            if (contentEl && result && result.data) {
-                contentEl.innerHTML = result.data[0];
-            }
+            updateHistoryContent(result);
         } catch (e) {
             console.error('Failed to delete prompt history item:', e);
         }

@@ -10,6 +10,7 @@ __pycache__
 /venv
 /.uv-python
 /tmp
+/Crashpad
 /models/**/*
 /outputs
 /log

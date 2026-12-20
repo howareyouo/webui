@@ -13,7 +13,7 @@ function toggleModal() {
 function showModal(evt, src) {
     if (evt) {
         evt.stopPropagation();
-        src = (evt.target || evt.srcElement).src
+        src = evt.target.src
     }
     const modalImage = $("#modalImage");
     const lb = $("#lightbox");
@@ -36,21 +36,6 @@ function updateModalTileBackground() {
     }
 }
 
-function updateOnBackgroundChange() {
-    const modalImage = $("#modalImage");
-    if (modalImage && modalImage.offsetParent) {
-        let currentButton = selected_gallery_button();
-        let preview = $$('.live-preview > img');
-        if (preview.length) {
-            // show preview image if available
-            modalImage.src = preview[preview.length - 1].src;
-        } else if (currentButton?.children?.length && modalImage.src != currentButton.children[0].src) {
-            modalImage.src = currentButton.children[0].src;
-            updateModalTileBackground();
-        }
-    }
-}
-
 function modalImageSwitch(offset) {
     var galleryButtons = all_gallery_buttons();
 
@@ -60,7 +45,7 @@ function modalImageSwitch(offset) {
         if (result != -1) {
             var nextButton = galleryButtons[negmod((result + offset), galleryButtons.length)];
             nextButton.click();
-            const modalImage = gradioApp().getElementById("modalImage");
+            const modalImage = $("#modalImage");
             const modal = $("#lightbox");
             modalImage.src = nextButton.children[0].src;
             updateModalTileBackground();
@@ -151,15 +136,15 @@ function modalTileImageToggle(event) {
 }
 
 function onProgress(percent, progressText, previewImg) {
+    const modalImage = $("#modalImage");
     modalProgress.hidden = 0
     modalProgressBar.style.width = percent + '%'
     modalProgressBar.innerText = progressText
-    if (percent == 100 && progressText == doneText) {
+    if (progressText == doneText) {
         let images = $$('.gradio-gallery img')
         if (images.length) {
             images.forEach(setupImageForLightbox)
             modalImage.src = images[0].src
-            // updateOnBackgroundChange()
         }
         setTimeout(() => modalProgress.hidden = 1, 777)
     } else if (previewImg) {
@@ -187,4 +172,13 @@ document.addEventListener("DOMContentLoaded", function() {
 
 onUiLoaded(function() {
     registerProgressListeners(onProgress)
+})
+
+// Attach lightbox handlers to gallery images whenever they appear. The
+// completion branch in onProgress races with gradio inserting the new gallery
+// DOM, which leaves images (typically the first one generated after a restart)
+// without click handlers. It deliberately does not touch modalImage.src —
+// stale .live-preview leftovers must not overwrite the shown final image.
+onAfterUiUpdate(function() {
+    $$('.gradio-gallery img').forEach(setupImageForLightbox)
 })

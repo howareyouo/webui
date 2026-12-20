@@ -1,6 +1,6 @@
 import gradio as gr
 from modules import scripts, shared, postprocessing, call_queue, ui_toprow, ui_js, ui_output_panel
-import modules.infotext_utils as parameters_copypaste
+import modules.ui_paste_params as parameters_copypaste
 from modules.ui_components import ResizeHandleRow
 
 
@@ -48,11 +48,7 @@ def create_ui():
             show_extras_results,
             *script_inputs
         ],
-        outputs=[
-            output_panel.gallery,
-            output_panel.generation_info,
-            output_panel.html_log,
-        ],
+        outputs=output_panel.outputs(include_infotext=False),
         show_progress=False,
     )
 

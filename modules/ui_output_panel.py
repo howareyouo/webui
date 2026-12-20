@@ -13,7 +13,8 @@ import modules.images
 import modules.scripts
 from modules.infotext_utils import image_from_url_text
 from modules.ui_components import ToolButton
-import modules.infotext_utils as parameters_copypaste
+from modules import infotext_utils
+import modules.ui_paste_params as parameters_copypaste
 
 folder_symbol = '\U0001f4c2'  # 📂
 
@@ -116,7 +117,7 @@ def save_files(js_data, images, do_make_zip, index):
 
             p.batch_index = image_index-1
 
-            parameters = parameters_copypaste.parse_generation_parameters(data["infotexts"][image_index], [])
+            parameters = infotext_utils.parse_generation_parameters(data["infotexts"][image_index], [])
             parsed_infotexts.append(parameters)
             fullfn, txt_fullfn = modules.images.save_image(image, path, "", seed=parameters['Seed'], prompt=parameters['Prompt'], extension=extension, info=p.infotexts[image_index], grid=is_grid, p=p, save_to_dirs=save_to_dirs)
 
@@ -155,9 +156,16 @@ class OutputPanel:
     html_log = None
     button_upscale = None
 
-    def outputs(self):
-        """The components every generation event returns a value for, in callback order."""
-        return [self.gallery, self.generation_info, self.infotext, self.html_log]
+    def outputs(self, *, include_infotext: bool = True):
+        """The components the event returns a value for, in callback order.
+
+        Extras callbacks return no infotext; generation tabs do.
+        """
+        result = [self.gallery, self.generation_info]
+        if include_infotext:
+            result.append(self.infotext)
+        result.append(self.html_log)
+        return result
 
 
 def _open_folder(path, images=None, index=None):

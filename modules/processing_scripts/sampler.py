@@ -1,7 +1,7 @@
 import gradio as gr
 
 from modules import scripts, sd_samplers, sd_schedulers, shared
-from modules.infotext_utils import PasteField
+from modules.ui_paste_params import PasteField
 from modules.ui_components import FormRow, FormGroup
 
 

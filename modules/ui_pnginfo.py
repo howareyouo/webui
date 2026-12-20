@@ -2,7 +2,7 @@
 
 import gradio as gr
 
-from modules import extras, infotext_utils
+from modules import extras, ui_paste_params
 from modules.call_queue import wrap_gradio_call_no_job
 from modules.ui_components import ResizeHandleRow
 
@@ -20,10 +20,10 @@ def create_ui():
                 generation_info = gr.Textbox(visible=False, elem_id="pnginfo_generation_info")
                 html2 = gr.HTML()
                 with gr.Row():
-                    buttons = infotext_utils.create_buttons(["txt2img", "img2img", "inpaint", "extras"])
+                    buttons = ui_paste_params.create_buttons(["txt2img", "img2img", "inpaint", "extras"])
 
                 for tabname, button in buttons.items():
-                    infotext_utils.register_paste_params_button(infotext_utils.ParamBinding(
+                    ui_paste_params.register_paste_params_button(ui_paste_params.ParamBinding(
                         paste_button=button, tabname=tabname, source_text_component=generation_info, source_image_component=image,
                     ))
 

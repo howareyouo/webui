@@ -70,14 +70,14 @@ def reload_hypernetworks():
 
 
 def get_infotext_names():
-    from modules import infotext_utils, shared
+    from modules import shared, ui_paste_params
     res = {}
 
     for info in shared.opts.data_labels.values():
         if info.infotext:
             res[info.infotext] = 1
 
-    for tab_data in infotext_utils.paste_fields.values():
+    for tab_data in ui_paste_params.paste_fields.values():
         for _, name in tab_data.get("fields") or []:
             if isinstance(name, str):
                 res[name] = 1

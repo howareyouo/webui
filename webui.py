@@ -59,7 +59,7 @@ def webui():
     launch_api = cmd_opts.api
     initialize.initialize()
 
-    from modules import shared, ui_tempdir, script_callbacks, ui, progress, ui_extra_networks
+    from modules import shared, ui_tempdir, script_callbacks, ui, ui_api, progress, ui_extra_networks_api
 
     while 1:
         if shared.opts.clean_temp_dir_at_start:
@@ -114,12 +114,12 @@ def webui():
         initialize_util.setup_middleware(app)
 
         progress.setup_progress_api(app)
-        ui.setup_ui_api(app)
+        ui_api.setup_ui_api(app)
 
         if launch_api:
             create_api(app)
 
-        ui_extra_networks.add_pages_to_demo(app)
+        ui_extra_networks_api.add_pages_to_demo(app)
 
         startup_timer.record("add APIs")
 

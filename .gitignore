@@ -13,7 +13,6 @@ __pycache__
 /models/**/*
 /ui-config.json
 /outputs
-/config.json
 /log
 /webui.settings.bat
 /webui-user.bat

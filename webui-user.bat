@@ -38,6 +38,7 @@ set COMMANDLINE_ARGS=^
 	--opt-split-attention ^
 	--opt-sdp-attention ^
 	--opt-channelslast ^
-	--xformers
+	--xformers ^
+	--compile-unet
 
 call webui.bat

@@ -749,6 +749,37 @@ def get_obj_from_str(string, reload=False):
     return getattr(importlib.import_module(module, package=None), cls)
 
 
+def apply_unet_compile(sd_model):
+    """experimental torch.compile optimization for the UNet; requires a Triton backend for inductor on Windows"""
+    if not shared.cmd_opts.compile_unet or sd_model is None:
+        return
+
+    if getattr(sd_model, 'compiled_unet', None) is not None:
+        return
+
+    diffusion_model = getattr(getattr(sd_model, 'model', None), 'diffusion_model', None)
+    if diffusion_model is None:
+        print("torch.compile: no diffusion model found; skipping")
+        return
+
+    if not hasattr(torch, 'compile'):
+        print("torch.compile: unavailable in this PyTorch build; skipping")
+        return
+
+    try:
+        mode = shared.cmd_opts.compile_unet_mode
+        compile_kwargs = {'backend': 'inductor'}
+        if mode != 'default':
+            compile_kwargs['mode'] = mode
+
+        compiled = torch.compile(diffusion_model, **compile_kwargs)
+        sd_model.model.diffusion_model = compiled
+        sd_model.compiled_unet = compiled
+        print(f"UNet compiled with torch.compile (mode={mode}); first generation will be slower while it compiles")
+    except Exception:
+        errors.report("Failed to compile UNet with torch.compile", exc_info=True)
+
+
 def load_model(checkpoint_info=None, already_loaded_state_dict=None):
     from modules import sd_hijack
     checkpoint_info = checkpoint_info or select_checkpoint()
@@ -820,6 +851,7 @@ def load_model(checkpoint_info=None, already_loaded_state_dict=None):
     timer.record("hijack")
 
     sd_model.eval()
+    apply_unet_compile(sd_model)
     model_data.set_sd_model(sd_model)
     model_data.was_loaded_at_least_once = True
 
@@ -964,6 +996,7 @@ def reload_model_weights(sd_model=None, info=None, forced_reload=False):
 
     model_data.set_sd_model(sd_model)
     sd_unet.apply_unet()
+    apply_unet_compile(sd_model)
 
     return sd_model
 

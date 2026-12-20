@@ -37,7 +37,9 @@ Variable conventions (used in later steps):
   defaults to 1.
 - Dataset building and training take minutes; run them in the background (with a log file), don't kill
   processes with short timeouts; long-running commands use `run_in_background` + `disable_timeout`.
-  A killed build can be resumed in place.
+  Without `disable_timeout` a background task is killed at 600 s, which also kills the training child
+  mid-run. A killed build can be resumed in place; a killed training run is restarted from step 0 by
+  the next invocation (intermediate checkpoints from the last `--save-every` remain in the log dir).
 
 ## 1. Build dataset
 
@@ -77,7 +79,8 @@ Selection criteria (quality over quantity):
 Copy the 24 selected images to `train/<slug>_24/`, renumbered `001.jpg` … `024.jpg` (**only jpg in the root**,
 A1111 training reads the root only; no `.txt` captions). Also write `sources.csv` (columns:
 `file,src,orig_file,source_url,asset_id`) and `contact_sheet.jpg` into `train/<slug>_24/_review/`.
-Count must be a multiple of 3: 24 images with `--gradient-step 8`, 15 with 5, 30 with 10.
+Count must be a multiple of 3: 24 images with `--gradient-step 8`, 15 with 5, 30 with 10; for any
+other count use `--batch-size 1 --gradient-step <N>`.
 
 ## 4. Train (validated default recipe)
 
@@ -91,12 +94,26 @@ venv/Scripts/python.exe -u tools/train_embedding.py \
     > tmp/train_<emb>.log 2>&1
 ```
 
-- Acceleration is on by default (xformers/SDP/channels_last + torch.compile UNet); 150 steps take ~8–10 min;
-  the log start must contain `training accelerations: xattention=True compile_unet=True` and
-  `attention optimizer: xformers`, and the end must contain `finished: step=150`, with no `Error training embedding`.
+- Acceleration is on by default (xformers/SDP/channels_last + torch.compile UNet). Measured end-to-end on
+  RTX 4070: 150 steps ~7 min, 300 steps ~13 min, 400 steps ~17 min (first run after a cold compile cache
+  adds ~3 min). The log start must contain `training accelerations: xattention=True compile_unet=True`
+  and `attention optimizer: xformers`, and the end must contain `finished: step=150`, with no
+  `Error training embedding`.
 - Intermediate checkpoints: `textual_inversion/<emb>/<YYYY-MM-DD>/<emb>/embeddings/<emb>-{25,50,75,100,125,150}.pt`.
+  If the run was killed early, keep the checkpoints already saved and sample them before deciding to retrain.
 - When to deviate from the default recipe: only under budget/VRAM limits or at user request; with many images
-  (30+) use `--vectors 8`, `--steps 180–250`; short recipes stay without captions.
+  (30+) use `--vectors 8`, `--steps 180–250`; short recipes stay without captions. `--lr` also accepts
+  staged syntax, e.g. `--lr "0.004:150,0.002:300"` (constant until step 150, then 0.002 until 300).
+- Parameter variants measured on the same 24 images / native base (details in `docs/embedding-training.md`):
+
+  | Variant | Change from default | Time | Norm | Effect |
+  | --- | --- | --- | --- | --- |
+  | `v8` | `--vectors 8`, same 150 steps | 7.0 min | 1.37 | stronger identity; weight 1.0 turns heavier on makeup |
+  | `d300` | `--steps 300 --lr "0.004:150,0.002:300"` | 13.4 min | 1.40 | smoother, more settled face |
+  | `v10d400` | `--vectors 10 --steps 400 --lr "0.004:150,0.002:300,0.001:400"` | 17.3 min | 1.67 | strongest features, heaviest run |
+  | `lr005` | `--lr 0.005`, same 150 steps | 6.8 min | 1.73 | stronger identity, slightly more mature look |
+
+  Train variants only when the user asks to compare versions; otherwise train the default once.
 
 ## 5. Validation and checkpoint selection
 
@@ -107,8 +124,8 @@ venv/Scripts/python.exe -u tools/train_embedding.py \
 venv/Scripts/python.exe -c "import math, torch; d=torch.load('models/embeddings/<emb>.pt', map_location='cpu', weights_only=False); v=next(iter(d['string_to_param'].values())); print(d['step'], tuple(v.shape), d['sd_checkpoint_name'], round(float(v.float().norm())/math.sqrt(v.shape[0]), 2))"
 ```
 
-2. Sample: fixed seed, on at least 2 realistic base models, check whether the face looks realistic and like
-   the person. Single-checkpoint example:
+2. Sample: fixed seeds (e.g. 1234 and 42), on at least 2 realistic base models, check whether the face looks
+   realistic and like the person. Single-checkpoint example:
 
 ```bash
 venv/Scripts/python.exe -u tools/train_embedding.py \
@@ -118,7 +135,10 @@ venv/Scripts/python.exe -u tools/train_embedding.py \
 ```
 
 Run again on another base model (e.g. `E:/SDDownloads/darkphoenixRealisticV10.safetensors` if present).
-Change `woman/man` in the prompt to match the person; start weights at 0.5–0.8.
+Change `woman/man` in the prompt to match the person; start weights at 0.5–0.8. When comparing several
+embeddings/variants, keep prompt, base model and seeds identical and sample a weight grid (0.6 / 0.8 / 1.0),
+then tile the images into one labelled contact sheet for `ReadMediaFile`; judge per-seed consistency rather
+than one lucky image.
 
 3. Compare intermediate `.pt` files one by one: copy candidates to distinct names (e.g.
    `models/embeddings/<emb>_c125.pt`), swap the name in the prompt and sample, inspect with `ReadMediaFile`,
@@ -136,6 +156,8 @@ Change `woman/man` in the prompt to match the person; start weights at 0.5–0.8
   `naver` (Korean).
 - Training exits with code 2 saying WebUI is running: ask the user to close the UI on 7860/7861 and rerun,
   or with ≥2 GB free VRAM add `--allow-running-ui` (notably slower).
+- Training was killed or interrupted: rerun the same command (it rebuilds `<emb>.pt` from step 0), or sample
+  the latest saved `<emb>-<step>.pt` checkpoint first and only retrain if none is usable.
 - Output `models/embeddings/<emb>.pt` already exists: use another `--name` (e.g. `<emb>_v2`), or ask the user
   before overwriting.
 - Reference finished artifact: `models/embeddings/krystal_jung_v15.pt` (24 images from `train/krystal_jung_mv4`,

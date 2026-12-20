@@ -9,7 +9,7 @@ the first run produces a usable file:
   3 seeds, better than `krystal_jung_mv4` trained on darkphoenix (the latter is clearly stylized under the
   same parameters). New people use native base + this style by default.
 - **Training acceleration (measured 2026-12-20, on by default)**: xformers + SDP + channels_last +
-  torch.compile UNet, ~3.4 s/step (baseline 11.4 s/step, 150 steps ~8–10 min); before training it detects
+  torch.compile UNet, ~3.4 s/step (baseline 11.4 s/step, 150 steps ~7–8 min end-to-end); before training it detects
   7860/7861 and asks you to close a running UI first (waits up to 120 seconds).
 - The pitfalls from training `krystal_jung` on 2026-12-19 and the single-vector baseline workflow (292
   images, 2400 steps, 16 min); only used when the dataset is very large or when reusing the old flow.
@@ -135,7 +135,7 @@ venv/Scripts/python.exe -u tools/train_embedding.py \
 | --- | --- |
 | Dataset / params | Same as mv4 (24 images, 4 vectors, 150 steps, lr 0.004, batch 3 / grad-step 8, `subject.txt`) |
 | Base model / clip skip | `v1-5-pruned-emaonly.safetensors` (sha256 `6ce0161689…`) / 1 |
-| Duration | 77.5 min (~18.7–30.6 s/it; acceleration was off then and shared the RTX 4070 with the UI, reasons in the "Training acceleration" section; with current default acceleration the same config takes ~8–10 min) |
+| Duration | 77.5 min (~18.7–30.6 s/it; acceleration was off then and shared the RTX 4070 with the UI, reasons in the "Training acceleration" section; with current default acceleration the same config takes ~7–8 min end-to-end) |
 | Artifact | `models/embeddings/krystal_jung_v15.pt`: step 150, shape `(4, 768)`, per-vector norm **1.37** |
 | Intermediate checkpoints | `textual_inversion/krystal_jung_v15/2026-12-20/krystal_jung_v15/embeddings/krystal_jung_v15-{25,50,75,100,125,150}.pt` + same-named previews |
 | Comparison validation | Seeds 1234 / 42 / 202, weight 0.7, prompt `a close-up photo of (<name>:0.7), a korean woman, natural light, 35mm photo`, 28 steps Euler a; on four base models vanilla, darkphoenix, anotherRealisticMix3, qchanRealisticMix_v40, v15 is natural realistic in all cases; mv4 under the same conditions is clearly stylized/plastic in all cases and even shows an elderly face on vanilla |
@@ -167,6 +167,34 @@ Lessons:
 - `PersonalizedBase` clamps `gradient_step` to `min(gradient_step, N // batch_size)`, so with
   `--batch-size 3 --gradient-step N//3` each optimizer step is exactly 1 epoch (with 15 images even setting
   15 only takes effect as 5; 30 images → 10). When N isn't a multiple of 3 use `--batch-size 1 --gradient-step N`.
+
+### Parameter variants (measured 2026-12-20 on `krystal_jung`)
+
+Four extra versions were trained on the same 24 images / native `v1-5-pruned-emaonly` / clip skip 1 /
+`subject.txt` / deterministic / batch 3 + gradient-step 8, changing only the flags shown. All finished with
+exit 0; each keeps 25-step checkpoints under `textual_inversion/<name>/2026-12-20/<name>/embeddings/`.
+
+| Version | Changed flags | Time | Shape / norm | Observed effect (same prompt, vanilla base, seeds 1234 + 42, weights 0.6 / 0.8 / 1.0) |
+| --- | --- | --- | --- | --- |
+| `krystal_jung_v8` | `--vectors 8 --steps 150` | 7.0 min | `(8, 768)` / 1.37 | Stronger likeness/features; at weight 1.0 lips and eyes become heavier (more artificial), 0.6–0.8 is the usable range |
+| `krystal_jung_d300` | `--steps 300 --lr "0.004:150,0.002:300"` | 13.4 min | `(4, 768)` / 1.40 | Smooth, airbrushed/idol-like look, very stable across weights; least variation/character |
+| `krystal_jung_v10d400` | `--vectors 10 --steps 400 --lr "0.004:150,0.002:300,0.001:400"` | 17.3 min | `(10, 768)` / 1.67 | Most defined adult features and hair; at 1.0 face gets longer/older; prefers 0.6–0.8 |
+| `krystal_jung_lr005` | `--lr 0.005` (same 150 steps) | 6.8 min | `(4, 768)` / 1.73 | Close to v15 but sharper, slightly more mature; higher norm does not hurt naturalness here |
+
+- Comparison sheets (5 versions × 3 weights × 2 seeds, 512×512, 28 steps Euler a):
+  `tmp/ti_samples/variants/variants_sheet_s1234.jpg` and `variants_sheet_s42.jpg`; single images in
+  `tmp/ti_samples/variants/`.
+- `v15` remains the default recommendation: it is the most consistent natural result across seeds/weights;
+  pick one of the variants only when the user asks for a specific trade-off (stronger identity → `v8` /
+  `lr005` / `v10d400`, smoother/idol look → `d300`).
+- Multi-vector versions (`v8`, `v10d400`) respond more strongly to prompt weight: compare at 0.6–0.8 first;
+  weight 1.0 is usually over-makeup/over-aged.
+- For a multi-version comparison, generate one fixed-seed grid in a single booted process (`--sample` per
+  prompt is fine too), then tile images with labels and inspect via `ReadMediaFile`; avoid comparing single
+  lucky images.
+- If a training run is killed mid-way (e.g. background task timeout without `disable_timeout`), rerunning
+  the same command restarts from step 0 and overwrites `models/embeddings/<name>.pt`; checkpoints already
+  saved every 25 steps in the log dir remain available for sampling.
 
 ### General workflow (default path for a new person)
 
@@ -219,7 +247,8 @@ use it only when every image has a non-identity description.
    model versions.
 2. **8 vectors / 30–40 images**: in the celebrity archive 80 SD1.5 `.pt` files are mostly 2–10 vectors (max 50),
    and there are `(8, 768)` outputs. With more images use `--vectors 8`, `--gradient-step N//3`, 180–250 steps;
-   or constant then decay: `--lr "0.004:150, 0.001:100"`.
+   or constant then decay: `--lr "0.004:150, 0.001:100"`. Measured `krystal_jung_v8` (24 images, 8 vectors,
+   150 steps) finished in 7.0 min at norm 1.37 with stronger likeness; see "Parameter variants" above.
 3. **Classic long-training recipe (high votes, but takes several times longer than short training)**: 2–10
    vectors, 15–40 images, 1000–8000 steps, `lr 0.002–0.005`. Top-voted celebrity samples: `koh_amberheard`
    (589 votes, 8000 steps, 10 vectors), `eliol69` (503 votes, 2999 steps, 12 vectors), `emmastone` (369 votes,
@@ -354,6 +383,10 @@ batch 3, gradient-step 8, lr 0.004, native `v1-5-pruned-emaonly`.
 | Baseline: no attention optimization (`training_xattention_optimizations=False` → `undo_optimizations()`, and no `--xformers`) | 4 steps 45.7 s, **11.42 s/step** | ~29 min |
 | `--xformers --opt-sdp-attention --opt-channelslast` + `training_xattention_optimizations=True` | 4 steps 13.7 s, **3.42 s/step** (~3.3×) | ~8–9 min |
 | Plus `--compile-unet` (current default) | cold-cache first compile 193 s, then ~**2 s/step** (warm cache first ~30 s); VRAM ~6.5 GB | ~8–9 min total |
+
+End-to-end durations measured with default acceleration on 2026-12-20 (UI closed, 24 images, batch 3,
+gradient-step 8, native base): 150 steps **6.8–7.0 min** (`v8`, `lr005`), 300 steps **13.4 min** (`d300`),
+400 steps **17.3 min** (`v10d400`); ~2.3 s/step during training in all runs.
 
 - Why mv4 (47.8 min) / v15 (77.5 min) were slow before:
   - `shared.opts.training_xattention_optimizations` defaults to False, so `textual_inversion.train()` calls `undo_optimizations()`;

@@ -7,6 +7,9 @@ import typing
 import shutil
 
 
+DIVIDER_PATH = "do_not_save"
+
+
 class PromptStyle(typing.NamedTuple):
     name: str
     prompt: str | None
@@ -14,7 +17,14 @@ class PromptStyle(typing.NamedTuple):
     path: str | None = None
 
 
+def is_divider(style: PromptStyle) -> bool:
+    return style.path == DIVIDER_PATH
+
+
 def merge_prompts(style_prompt: str, prompt: str) -> str:
+    style_prompt = style_prompt or ""
+    prompt = prompt or ""
+
     if "{prompt}" in style_prompt:
         res = style_prompt.replace("{prompt}", prompt)
     else:
@@ -125,7 +135,7 @@ class StyleDatabase:
                 # add divider when more than styles file
                 # '---------------- STYLES ----------------'
                 divider = f' {styles_file.stem.upper()} '.center(40, '-')
-                self.styles[divider] = PromptStyle(f"{divider}", None, None, "do_not_save")
+                self.styles[divider] = PromptStyle(f"{divider}", "", "", DIVIDER_PATH)
             if styles_file.is_file():
                 self.load_from_csv(styles_file)
 
@@ -162,9 +172,15 @@ class StyleDatabase:
                 style_paths.add(style.path)
 
         # Remove any paths for styles that are just list dividers
-        style_paths.discard("do_not_save")
+        style_paths.discard(DIVIDER_PATH)
 
         return style_paths
+
+    def get_style_names(self, include_dividers: bool = False) -> list[str]:
+        if include_dividers:
+            return list(self.styles)
+
+        return [name for name, style in self.styles.items() if not is_divider(style)]
 
     def get_style_prompts(self, styles):
         return [self.styles.get(x, self.no_style).prompt for x in styles]
@@ -182,14 +198,17 @@ class StyleDatabase:
             prompt, [self.styles.get(x, self.no_style).negative_prompt for x in styles]
         )
 
-    def save_styles(self, path: str = None) -> None:
+    def save_styles(self, path: str = None, *, changed_paths: set[str] | None = None) -> None:
         # The path argument is deprecated, but kept for backwards compatibility
 
         style_paths = self.get_style_paths()
 
         csv_names = [os.path.split(path)[1].lower() for path in style_paths]
 
-        for style_path in style_paths:
+        if changed_paths is not None:
+            style_paths = {str(p) for p in changed_paths if p and str(p) != DIVIDER_PATH}
+
+        for style_path in sorted(style_paths):
             # Always keep a backup file around
             if os.path.exists(style_path):
                 shutil.copy(style_path, f"{style_path}.bak")

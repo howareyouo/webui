@@ -1,10 +1,10 @@
 import gradio as gr
 
-from modules import shared, ui_prompt_styles
+from modules import shared, ui_prompt_styles, ui_prompt_history
 import modules.images
 
 from modules.ui_components import ToolButton
-from modules.ui_constants import paste_symbol, clear_prompt_symbol, restore_progress_symbol
+from modules.ui_constants import paste_symbol, clear_prompt_symbol, restore_progress_symbol, prompt_history_symbol
 
 
 class Toprow:
@@ -26,6 +26,7 @@ class Toprow:
     clear_prompt_button = None
     apply_styles = None
     restore_progress_button = None
+    prompt_history_button = None
 
     token_counter = None
     token_button = None
@@ -121,6 +122,9 @@ class Toprow:
             self.clear_prompt_button = ToolButton(value=clear_prompt_symbol, elem_id=f"{self.id_part}_clear_prompt", tooltip="Clear prompt")
             self.apply_styles = ToolButton(value=ui_prompt_styles.styles_materialize_symbol, elem_id=f"{self.id_part}_style_apply", tooltip="Apply all selected styles to prompts.")
 
+            if self.id_part == "txt2img":
+                self.prompt_history_button = ToolButton(value=prompt_history_symbol, elem_id="txt2img_prompt_history", tooltip="Open recent prompt history")
+
             if self.is_img2img:
                 self.button_interrogate = ToolButton('📎', tooltip='Interrogate CLIP - use CLIP neural network to create a text describing the image, and put it into the prompt field', elem_id="interrogate")
                 self.button_deepbooru = ToolButton('📦', tooltip='Interrogate DeepBooru - use DeepBooru neural network to create a text describing the image, and put it into the prompt field', elem_id="deepbooru")
@@ -138,6 +142,9 @@ class Toprow:
                 inputs=[self.prompt, self.negative_prompt],
                 outputs=[self.prompt, self.negative_prompt],
             )
+
+        if self.prompt_history_button is not None:
+            ui_prompt_history.create_prompt_history_ui(self.prompt_history_button)
 
     def create_styles_ui(self):
         self.ui_styles = ui_prompt_styles.UiPromptStyles(self.id_part, self.prompt, self.negative_prompt)

@@ -1,0 +1,68 @@
+import html
+
+import gradio as gr
+
+from modules import prompt_history
+
+
+def render_history(entries):
+    if entries:
+        items = []
+        for index, entry in enumerate(entries, 1):
+            if isinstance(entry, str):
+                entry = {"prompt": entry, "negative_prompt": ""}
+            prompt = entry.get("prompt") or ""
+            negative_prompt = entry.get("negative_prompt") or ""
+
+            negative_html = ""
+            if negative_prompt.strip():
+                negative_html = (
+                    '<span class="prompt-history-negative">'
+                    '<span class="prompt-history-negative-label">Negative</span>'
+                    f'<span class="prompt-history-negative-text">{html.escape(negative_prompt)}</span>'
+                    '</span>'
+                )
+
+            items.append(
+                '<button type="button" class="prompt-history-item" title="Double-click to use this prompt">'
+                f'<span class="prompt-history-index">{index}</span>'
+                '<span class="prompt-history-body">'
+                f'<span class="prompt-history-text">{html.escape(prompt)}</span>'
+                f'{negative_html}'
+                '</span>'
+                '</button>'
+            )
+        body = f'<div class="prompt-history-list">{"".join(items)}</div>'
+    else:
+        body = '<div class="prompt-history-empty">No prompts have been generated yet.</div>'
+
+    return (
+        '<div class="prompt-history-modal">'
+        '<div class="prompt-history-header">'
+        '<div class="prompt-history-heading">'
+        '<div class="prompt-history-title">Recent prompts</div>'
+        '<div class="prompt-history-subtitle">Last 20 txt2img prompts, deduplicated, newest first. Double-click a prompt to use its prompt and negative prompt.</div>'
+        '</div>'
+        '<button type="button" class="prompt-history-close" title="Close">×</button>'
+        '</div>'
+        f'{body}'
+        '</div>'
+    )
+
+
+def show_history():
+    entries = prompt_history.get_recent_entries()
+    return gr.update(value=render_history(entries)), gr.update(visible=True)
+
+
+def create_prompt_history_ui(button):
+    with gr.Box(elem_id="txt2img_prompt_history_dialog", elem_classes="popup-dialog prompt-history-dialog") as dialog:
+        history_content = gr.HTML(elem_id="txt2img_prompt_history_content", value=render_history(prompt_history.get_recent_entries()))
+
+    dialog.visible = False
+
+    button.click(
+        fn=show_history,
+        inputs=[],
+        outputs=[history_content, dialog],
+    ).then(fn=None, _js="function(){ popupId('txt2img_prompt_history_dialog'); }")

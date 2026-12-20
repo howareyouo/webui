@@ -1020,6 +1020,196 @@ div.block.gradio-box.popup-dialog > div:last-child, .popup-dialog > div:last-chi
     margin-top: 1em;
 }
 
+#txt2img_prompt_history_dialog.prompt-history-dialog {
+    width: min(1100px, 92vw);
+    max-height: 92vh;
+    padding: 0 !important;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+}
+
+#txt2img_prompt_history_dialog.prompt-history-dialog > div:last-child {
+    margin-top: 0;
+}
+
+#txt2img_prompt_history_content {
+    padding: 0 !important;
+    border: none !important;
+    background: transparent !important;
+}
+
+.prompt-history-modal {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-height: min(88vh, 900px);
+    overflow: hidden;
+    color: var(--body-text-color);
+    background: var(--body-background-fill);
+    border: 1px solid var(--border-color-primary);
+    border-radius: 14px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, .35);
+}
+
+.prompt-history-header {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.35rem 1.6rem;
+    background: var(--panel-background-fill);
+    border-bottom: 1px solid var(--border-color-primary);
+}
+
+.prompt-history-heading {
+    min-width: 0;
+}
+
+.prompt-history-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.prompt-history-subtitle {
+    margin-top: .3rem;
+    color: var(--input-placeholder-color);
+    font-size: .84rem;
+    line-height: 1.4;
+}
+
+.prompt-history-close {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    color: var(--body-text-color);
+    font-size: 1.5rem;
+    line-height: 1;
+    background: transparent;
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background .15s ease;
+}
+
+.prompt-history-close:hover {
+    background: var(--background-fill-primary);
+}
+
+.prompt-history-list {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: .65rem;
+    min-height: 0;
+    padding: 1rem 1.2rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+}
+
+.prompt-history-item {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: flex-start;
+    gap: .9rem;
+    width: 100%;
+    margin: 0;
+    padding: .9rem 1rem;
+    color: inherit;
+    font: inherit;
+    line-height: 1.55;
+    text-align: left;
+    background: var(--input-background-fill);
+    border: 1px solid var(--border-color-primary);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: border-color .15s ease, background .15s ease;
+}
+
+.prompt-history-item:hover {
+    background: var(--panel-background-fill);
+    border-color: var(--primary-500);
+}
+
+.prompt-history-item.selected {
+    background: var(--panel-background-fill);
+    border-color: var(--primary-500);
+    box-shadow: inset 3px 0 0 var(--primary-500);
+}
+
+.prompt-history-item:focus-visible {
+    outline: 2px solid var(--primary-500);
+    outline-offset: 2px;
+}
+
+.prompt-history-index {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.75rem;
+    height: 1.75rem;
+    color: var(--input-placeholder-color);
+    font-size: .76rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    background: var(--panel-background-fill);
+    border-radius: 999px;
+}
+
+.prompt-history-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: .55rem;
+    min-width: 0;
+}
+
+.prompt-history-text {
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.prompt-history-negative {
+    display: flex;
+    flex-direction: column;
+    gap: .2rem;
+    padding-top: .55rem;
+    color: var(--input-placeholder-color);
+    font-size: .88em;
+    border-top: 1px dashed var(--border-color-primary);
+}
+
+.prompt-history-negative-label {
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.prompt-history-negative-text {
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.prompt-history-empty {
+    padding: 2.5rem 1.5rem;
+    color: var(--input-placeholder-color);
+    font-size: .95rem;
+    text-align: center;
+}
+
 .input-accordion-extra{
     flex: 0 0 auto !important;
     margin: 0 .5em 0 auto;

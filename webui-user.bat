@@ -4,8 +4,6 @@ set PYTHON=
 set GIT=
 set VENV_DIR=%~dp0venv
 set SAFETENSORS_FAST_GPU=1
-set TORCHINDUCTOR_CACHE_DIR=%~dp0cache\torchinductor
-set TRITON_CACHE_DIR=%~dp0cache\triton
 
 :: Python 3.12 环境（原 venv312，已于 2026-10-04 改名为 venv）
 :: pip install -r requirements.txt
@@ -41,8 +39,6 @@ set COMMANDLINE_ARGS=^
 	--opt-sdp-attention ^
 	--opt-channelslast ^
 	--xformers ^
-	--compile-unet ^
-	--compile-unet-mode ^
-	reduce-overhead
+	--compile-unet
 
 call webui.bat

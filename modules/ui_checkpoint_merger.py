@@ -1,7 +1,7 @@
 
 import gradio as gr
 
-from modules import sd_models, sd_vae, errors, extras, call_queue
+from modules import sd_models, sd_vae, errors, extras, call_queue, ui_js
 from modules.ui_components import FormRow
 from modules.ui_common import create_refresh_button
 
@@ -91,7 +91,7 @@ class UiCheckpointMerger:
         self.modelmerger_merge.click(fn=lambda: '', inputs=[], outputs=[self.modelmerger_result])
         self.modelmerger_merge.click(
             fn=call_queue.wrap_gradio_gpu_call(modelmerger, extra_outputs=lambda: [gr.update() for _ in range(4)]),
-            _js='modelmerger',
+            _js=ui_js.modelmerger(),
             inputs=[
                 dummy_component,
                 self.primary_model_name,

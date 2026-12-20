@@ -1,5 +1,5 @@
 import gradio as gr
-from modules import scripts, shared, ui_common, postprocessing, call_queue, ui_toprow
+from modules import scripts, shared, postprocessing, call_queue, ui_toprow, ui_js, ui_output_panel
 import modules.infotext_utils as parameters_copypaste
 from modules.ui_components import ResizeHandleRow
 
@@ -29,7 +29,7 @@ def create_ui():
             toprow.create_inline_toprow_image()
             submit = toprow.submit
 
-            output_panel = ui_common.create_output_panel("extras", shared.opts.outdir_extras_samples)
+            output_panel = ui_output_panel.mount("extras", shared.opts.outdir_extras_samples)
 
     tab_single.select(fn=lambda: 0, inputs=[], outputs=[tab_index])
     tab_batch.select(fn=lambda: 1, inputs=[], outputs=[tab_index])
@@ -37,7 +37,7 @@ def create_ui():
 
     submit.click(
         fn=call_queue.wrap_gradio_gpu_call(postprocessing.run_postprocessing_webui, extra_outputs=[None, '']),
-        _js="submit_extras",
+        _js=ui_js.submit_extras(),
         inputs=[
             dummy_component,
             tab_index,

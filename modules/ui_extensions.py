@@ -11,7 +11,7 @@ import html
 import shutil
 import errno
 
-from modules import extensions, shared, paths, config_states, errors, restart
+from modules import extensions, shared, paths, config_states, errors, restart, ui_js
 from modules.paths_internal import config_states_dir
 from modules.call_queue import wrap_gradio_gpu_call
 
@@ -585,14 +585,14 @@ def create_ui():
 
                 apply.click(
                     fn=apply_and_restart,
-                    _js="extensions_apply",
+                    _js=ui_js.extensions_apply(),
                     inputs=[extensions_disabled_list, extensions_update_list, extensions_disable_all],
                     outputs=[],
                 )
 
                 check.click(
                     fn=wrap_gradio_gpu_call(check_updates, extra_outputs=[gr.update()]),
-                    _js="extensions_check",
+                    _js=ui_js.extensions_check(),
                     inputs=[info, extensions_disabled_list],
                     outputs=[extensions_table, info],
                 )
@@ -675,7 +675,7 @@ def create_ui():
                 config_save_button.click(fn=save_config_state, inputs=[config_save_name], outputs=[config_states_list, config_states_info])
 
                 dummy_component = gr.Label(visible=False)
-                config_restore_button.click(fn=restore_config_state, _js="config_state_confirm_restore", inputs=[dummy_component, config_states_list, config_restore_type], outputs=[config_states_info])
+                config_restore_button.click(fn=restore_config_state, _js=ui_js.config_state_confirm_restore(), inputs=[dummy_component, config_states_list, config_restore_type], outputs=[config_states_info])
 
                 config_states_list.change(
                     fn=update_config_states_table,

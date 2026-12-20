@@ -11,6 +11,122 @@ def radio_choices(comp):  # gradio 3.41 changes choices from list of values to l
     return [x[0] if isinstance(x, tuple) else x for x in getattr(comp, 'choices', [])]
 
 
+def check_tab_id(tab_id, children):
+    tab_items = [e for e in children if isinstance(e, gr.TabItem)]
+    if type(tab_id) == str:
+        return tab_id in [t.id for t in tab_items]
+    if type(tab_id) == int:
+        return 0 <= tab_id < len(tab_items)
+    return False
+
+
+def check_dropdown(component, val):
+    choices = radio_choices(component)
+    if getattr(component, 'multiselect', False):
+        return all(value in choices for value in val)
+    return val in choices
+
+
+_UNSET = object()
+
+
+def coerce_saved_value(component, field, saved_value):
+    """Adapts a value read from the defaults file to what the component expects.
+
+    Returns `_UNSET` when the saved value cannot be used for this component.
+    """
+    if field != 'value':
+        return saved_value
+
+    if isinstance(component, gr.Textbox):  # due to an undesirable behavior of gr.Textbox, if you give it an int value instead of str, everything dies
+        return str(saved_value)
+    if isinstance(component, gr.Number):
+        try:
+            return float(saved_value)
+        except ValueError:
+            return _UNSET
+    return saved_value
+
+
+def persisted_fields(component):
+    """Declares which fields of `component` are persisted as UI defaults.
+
+    Returns tuples of `(target, field, condition, init_field)`: `target` is the object holding the
+    attribute (usually the component, sometimes its inner accordion), and `condition`, when set,
+    must accept the saved value for it to be applied.
+    """
+
+    if type(component) == InputAccordion:
+        if hasattr(component, 'custom_script_source'):
+            component.accordion.custom_script_source = component.custom_script_source
+        fields = []
+        if component.accordion.visible:
+            fields.append((component.accordion, 'visible', None, None))
+        fields.append((component, 'value', None, None))
+        fields.append((component.accordion, 'value', None, None))
+        return fields
+
+    schema = _PERSISTED_FIELD_SCHEMAS.get(type(component))
+    if schema is None:
+        return []
+
+    fields = []
+    for entry in schema(component):
+        field, condition, init_field = (tuple(entry) + (None, None))[:3]
+        fields.append((component, field, condition, init_field))
+    return fields
+
+
+_PERSISTED_FIELD_SCHEMAS = {
+    gr.Slider: lambda x: (('value',), ('minimum',), ('maximum',), ('step',)),
+    gr.Radio: lambda x: (('value', lambda val: val in radio_choices(x)),),
+    gr.Checkbox: lambda x: (('value',),),
+    gr.Textbox: lambda x: (('value',),),
+    gr.Number: lambda x: (('value',),),
+    gr.Dropdown: lambda x: (('value', lambda val: check_dropdown(x, val), getattr(x, 'init_field', None)),),
+    gr.Tabs: lambda x: (('selected', lambda val: check_tab_id(val, x.children)),),
+}
+
+_VISIBLE_PERSISTED_TYPES = [gr.Slider, gr.Radio, gr.Checkbox, gr.Textbox, gr.Number, gr.Dropdown, ToolButton, gr.Button]
+
+
+def resolve_choice_value(component, new_value):
+    """Maps an index returned by a Radio/Dropdown to its choice value; returns `_UNSET` when out of range."""
+    choices = radio_choices(component)
+    if isinstance(new_value, int) and choices:
+        if new_value >= len(choices):
+            return _UNSET
+
+        new_value = choices[new_value]
+        if isinstance(new_value, tuple):
+            new_value = new_value[0]
+
+    return new_value
+
+
+def iter_changed_defaults(component_mapping, current_ui_settings, values):
+    """
+    given a dictionary with defaults from a file and current values from gradio elements, returns
+    an iterator over tuples of values that are not the same between the file and the current;
+    tuple contents are: path, old value, new value
+    """
+
+    for (path, component), new_value in zip(component_mapping.items(), values):
+        old_value = current_ui_settings.get(path)
+
+        new_value = resolve_choice_value(component, new_value)
+        if new_value is _UNSET:
+            continue
+
+        if new_value == old_value:
+            continue
+
+        if old_value is None and new_value == '' or new_value == []:
+            continue
+
+        yield path, old_value, new_value
+
+
 class UiLoadsave:
     """allows saving and restoring default values for gradio components"""
 
@@ -33,96 +149,46 @@ class UiLoadsave:
             self.error_loading = True
             errors.display(e, "loading settings")
 
+    def apply_field(self, path, component, obj, field, condition=None, init_field=None):
+        key = f"{path}/{field}"
+
+        if getattr(obj, 'custom_script_source', None) is not None:
+            key = f"customscript/{obj.custom_script_source}/{key}"
+
+        if getattr(obj, 'do_not_save_to_config', False):
+            return
+
+        saved_value = self.ui_settings.get(key, None)
+
+        if isinstance(obj, gr.Accordion) and isinstance(component, InputAccordion) and field == 'value':
+            field = 'open'
+
+        if saved_value is None:
+            self.ui_settings[key] = getattr(obj, field)
+        elif condition and not condition(saved_value):
+            pass
+        else:
+            saved_value = coerce_saved_value(obj, field, saved_value)
+            if saved_value is _UNSET:
+                return
+
+            setattr(obj, field, saved_value)
+            if init_field is not None:
+                init_field(saved_value)
+
+        if field == 'value' and key not in self.component_mapping:
+            self.component_mapping[key] = obj
+
     def add_component(self, path, x):
         """adds component to the registry of tracked components"""
 
         assert not self.finalized_ui
 
-        def apply_field(obj, field, condition=None, init_field=None):
-            key = f"{path}/{field}"
+        if type(x) in _VISIBLE_PERSISTED_TYPES and x.visible:
+            self.apply_field(path, x, x, 'visible')
 
-            if getattr(obj, 'custom_script_source', None) is not None:
-                key = f"customscript/{obj.custom_script_source}/{key}"
-
-            if getattr(obj, 'do_not_save_to_config', False):
-                return
-
-            saved_value = self.ui_settings.get(key, None)
-
-            if isinstance(obj, gr.Accordion) and isinstance(x, InputAccordion) and field == 'value':
-                field = 'open'
-
-            if saved_value is None:
-                self.ui_settings[key] = getattr(obj, field)
-            elif condition and not condition(saved_value):
-                pass
-            else:
-                if isinstance(obj, gr.Textbox) and field == 'value':  # due to an undesirable behavior of gr.Textbox, if you give it an int value instead of str, everything dies
-                    saved_value = str(saved_value)
-                elif isinstance(obj, gr.Number) and field == 'value':
-                    try:
-                        saved_value = float(saved_value)
-                    except ValueError:
-                        return
-
-                setattr(obj, field, saved_value)
-                if init_field is not None:
-                    init_field(saved_value)
-
-            if field == 'value' and key not in self.component_mapping:
-                self.component_mapping[key] = obj
-
-        if type(x) in [gr.Slider, gr.Radio, gr.Checkbox, gr.Textbox, gr.Number, gr.Dropdown, ToolButton, gr.Button] and x.visible:
-            apply_field(x, 'visible')
-
-        if type(x) == gr.Slider:
-            apply_field(x, 'value')
-            apply_field(x, 'minimum')
-            apply_field(x, 'maximum')
-            apply_field(x, 'step')
-
-        if type(x) == gr.Radio:
-            apply_field(x, 'value', lambda val: val in radio_choices(x))
-
-        if type(x) == gr.Checkbox:
-            apply_field(x, 'value')
-
-        if type(x) == gr.Textbox:
-            apply_field(x, 'value')
-
-        if type(x) == gr.Number:
-            apply_field(x, 'value')
-
-        if type(x) == gr.Dropdown:
-            def check_dropdown(val):
-                choices = radio_choices(x)
-                if getattr(x, 'multiselect', False):
-                    return all(value in choices for value in val)
-                else:
-                    return val in choices
-
-            apply_field(x, 'value', check_dropdown, getattr(x, 'init_field', None))
-
-        if type(x) == InputAccordion:
-            if hasattr(x, 'custom_script_source'):
-                x.accordion.custom_script_source = x.custom_script_source
-            if x.accordion.visible:
-                apply_field(x.accordion, 'visible')
-            apply_field(x, 'value')
-            apply_field(x.accordion, 'value')
-
-        def check_tab_id(tab_id):
-            tab_items = list(filter(lambda e: isinstance(e, gr.TabItem), x.children))
-            if type(tab_id) == str:
-                tab_ids = [t.id for t in tab_items]
-                return tab_id in tab_ids
-            elif type(tab_id) == int:
-                return 0 <= tab_id < len(tab_items)
-            else:
-                return False
-
-        if type(x) == gr.Tabs:
-            apply_field(x, 'selected', check_tab_id)
+        for target, field, condition, init_field in persisted_fields(x):
+            self.apply_field(path, x, target, field, condition, init_field)
 
     def add_block(self, x, path=""):
         """adds all components inside a gradio block x to the registry of tracked components"""
@@ -155,34 +221,10 @@ class UiLoadsave:
         self.write_to_file(self.ui_settings)
 
     def iter_changes(self, current_ui_settings, values):
-        """
-        given a dictionary with defaults from a file and current values from gradio elements, returns
-        an iterator over tuples of values that are not the same between the file and the current;
-        tuple contents are: path, old value, new value
-        """
-
-        for (path, component), new_value in zip(self.component_mapping.items(), values):
-            old_value = current_ui_settings.get(path)
-
-            choices = radio_choices(component)
-            if isinstance(new_value, int) and choices:
-                if new_value >= len(choices):
-                    continue
-
-                new_value = choices[new_value]
-                if isinstance(new_value, tuple):
-                    new_value = new_value[0]
-
-            if new_value == old_value:
-                continue
-
-            if old_value is None and new_value == '' or new_value == []:
-                continue
-
-            yield path, old_value, new_value
+        yield from iter_changed_defaults(self.component_mapping, current_ui_settings, values)
 
     def ui_view(self, *values):
-        text = ["<table><thead><tr><th>Path</th><th>Old value</th><th>New value</th></thead><tbody>"]
+        text = ["<table><thead><tr><th>Path</th><th>Old value</th><th>New value</th></tr></thead><tbody>"]
 
         for path, old_value, new_value in self.iter_changes(self.read_from_file(), values):
             if old_value is None:

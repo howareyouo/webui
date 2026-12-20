@@ -1,8 +1,6 @@
-import json
-
 import gradio as gr
 
-from modules import shared, ui_common, ui_components, styles
+from modules import shared, ui_common, ui_components, styles, ui_js
 
 styles_edit_symbol = '\U0001f58c\uFE0F'  # 🖌️
 styles_materialize_symbol = '\U0001f4cb'  # 📋
@@ -154,7 +152,7 @@ def reload_styles(main_value=None, selection_value=""):
 
 
 def sync_other_style_tabs_js(tabname):
-    return f"function(){{ refreshOtherStyleTabs({json.dumps(tabname)}); }}"
+    return ui_js.refresh_other_style_tabs(tabname)
 
 
 class UiPromptStyles:
@@ -205,7 +203,7 @@ class UiPromptStyles:
 
         self.delete.click(
             fn=delete_style,
-            _js='function(name, mainValue){ if(name == "") return ["", mainValue]; return confirm("Delete style " + name + "?") ? [name, mainValue] : ["", mainValue]; }',
+            _js=ui_js.confirm_delete_style(),
             inputs=[self.selection, self.dropdown],
             outputs=[self.dropdown, self.selection, self.prompt, self.neg_prompt, self.delete, self.save],
             show_progress=False,
@@ -242,4 +240,4 @@ class UiPromptStyles:
             inputs=[self.main_ui_prompt, self.main_ui_negative_prompt, self.dropdown],
             outputs=[self.main_ui_prompt, self.main_ui_negative_prompt, self.dropdown],
             show_progress=False,
-        ).then(fn=None, _js="() => {update_" + self.tabname + "_tokens(); closePopup();}", show_progress=False)
+        ).then(fn=None, _js=ui_js.materialize_styles(self.tabname), show_progress=False)

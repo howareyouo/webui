@@ -1,6 +1,6 @@
 import gradio as gr
 
-from modules import ui_common, shared, script_callbacks, scripts, sd_models, sysinfo, timer, shared_items
+from modules import ui_common, shared, script_callbacks, scripts, sd_models, sysinfo, timer, shared_items, ui_js
 from modules.call_queue import wrap_gradio_call_no_job
 from modules.options import options_section
 from modules.shared import opts
@@ -17,6 +17,59 @@ def get_value_for_setting(key):
     args = {k: v for k, v in args.items() if k not in {'precision'}}
 
     return gr.update(value=value, **args)
+
+
+def apply_setting(key, value):
+    """Stores one setting value in opts and returns the component update for it.
+
+    Returns None when the value has the wrong type for the setting.
+    """
+    if not opts.same_type(value, opts.data_labels[key].default):
+        return None
+
+    if value is None or not opts.set(key, value):
+        return gr.update(value=getattr(opts, key))
+
+    opts.save(shared.config_filename)
+
+    return get_value_for_setting(key)
+
+
+def call_func_and_return_text(func, text):
+    def handler():
+        t = timer.Timer()
+        func()
+        t.record(text)
+
+        return f'{text} in {t.total:.1f}s'
+
+    return handler
+
+
+def reload_scripts():
+    scripts.reload_script_body_only()
+    reload_javascript()  # need to refresh the html page
+
+
+def check_file(x):
+    if x is None:
+        return ''
+
+    if sysinfo.check(x.decode('utf8', errors='ignore')):
+        return 'Valid'
+
+    return 'Invalid'
+
+
+def calculate_all_checkpoint_hash_fn(max_thread):
+    checkpoints_list = sd_models.checkpoints_list.values()
+    with ThreadPoolExecutor(max_workers=max_thread) as executor:
+        futures = [executor.submit(checkpoint.calculate_shorthash) for checkpoint in checkpoints_list]
+        completed = 0
+        for _ in as_completed(futures):
+            completed += 1
+            print(f"{completed} / {len(checkpoints_list)} ")
+        print("Finish calculating hash for all checkpoints")
 
 
 def create_setting_component(key, is_quicksettings=False):
@@ -85,15 +138,11 @@ class UiSettings:
         return opts.dumpjson(), f'{len(changed)} settings changed{": " if changed else ""}{", ".join(changed)}.'
 
     def run_settings_single(self, value, key):
-        if not opts.same_type(value, opts.data_labels[key].default):
+        update = apply_setting(key, value)
+        if update is None:
             return gr.update(visible=True), opts.dumpjson()
 
-        if value is None or not opts.set(key, value):
-            return gr.update(value=getattr(opts, key)), opts.dumpjson()
-
-        opts.save(shared.config_filename)
-
-        return get_value_for_setting(key), opts.dumpjson()
+        return update, opts.dumpjson()
 
     def register_settings(self):
         script_callbacks.ui_settings_callback()
@@ -198,16 +247,6 @@ class UiSettings:
 
                 self.text_settings = gr.Textbox(elem_id="settings_json", value=lambda: opts.dumpjson(), visible=False)
 
-            def call_func_and_return_text(func, text):
-                def handler():
-                    t = timer.Timer()
-                    func()
-                    t.record(text)
-
-                    return f'{text} in {t.total:.1f}s'
-
-                return handler
-
             unload_sd_model.click(
                 fn=call_func_and_return_text(sd_models.unload_model_weights, 'Unloaded the checkpoint'),
                 inputs=[],
@@ -224,19 +263,15 @@ class UiSettings:
                 fn=lambda: None,
                 inputs=[],
                 outputs=[],
-                _js='function(){}'
+                _js=ui_js.noop()
             )
 
             download_localization.click(
                 fn=lambda: None,
                 inputs=[],
                 outputs=[],
-                _js='download_localization'
+                _js=ui_js.download_localization()
             )
-
-            def reload_scripts():
-                scripts.reload_script_body_only()
-                reload_javascript()  # need to refresh the html page
 
             reload_script_bodies.click(
                 fn=reload_scripts,
@@ -246,35 +281,16 @@ class UiSettings:
 
             restart_gradio.click(
                 fn=shared.state.request_restart,
-                _js='restart_reload',
+                _js=ui_js.restart_reload(),
                 inputs=[],
                 outputs=[],
             )
-
-            def check_file(x):
-                if x is None:
-                    return ''
-
-                if sysinfo.check(x.decode('utf8', errors='ignore')):
-                    return 'Valid'
-
-                return 'Invalid'
 
             sysinfo_check_file.change(
                 fn=check_file,
                 inputs=[sysinfo_check_file],
                 outputs=[sysinfo_check_output],
             )
-
-            def calculate_all_checkpoint_hash_fn(max_thread):
-                checkpoints_list = sd_models.checkpoints_list.values()
-                with ThreadPoolExecutor(max_workers=max_thread) as executor:
-                    futures = [executor.submit(checkpoint.calculate_shorthash) for checkpoint in checkpoints_list]
-                    completed = 0
-                    for _ in as_completed(futures):
-                        completed += 1
-                        print(f"{completed} / {len(checkpoints_list)} ")
-                    print("Finish calculating hash for all checkpoints")
 
             calculate_all_checkpoint_hash.click(
                 fn=calculate_all_checkpoint_hash_fn,
@@ -318,7 +334,7 @@ class UiSettings:
         button_set_checkpoint = gr.Button('Change checkpoint', elem_id='change_checkpoint', visible=False)
         button_set_checkpoint.click(
             fn=lambda value, _: self.run_settings_single(value, key='sd_model_checkpoint'),
-            _js="function(v){ var res = desiredCheckpointName; desiredCheckpointName = ''; return [res || v, null]; }",
+            _js=ui_js.desired_checkpoint_name(),
             inputs=[self.component_dict['sd_model_checkpoint'], self.dummy_component],
             outputs=[self.component_dict['sd_model_checkpoint'], self.text_settings],
         )

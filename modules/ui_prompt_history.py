@@ -2,7 +2,7 @@ import html
 
 import gradio as gr
 
-from modules import prompt_history
+from modules import prompt_history, ui_js
 
 
 def render_history(entries):
@@ -65,4 +65,4 @@ def create_prompt_history_ui(button):
         fn=show_history,
         inputs=[],
         outputs=[history_content, dialog],
-    ).then(fn=None, _js="function(){ popupId('txt2img_prompt_history_dialog'); }")
+    ).then(fn=None, _js=ui_js.popup_id("txt2img_prompt_history_dialog"))

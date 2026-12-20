@@ -1,5 +1,7 @@
 import gradio as gr
 
+from modules import ui_js
+
 
 class FormComponent:
     def get_expected_parent(self):
@@ -106,7 +108,7 @@ class InputAccordion(gr.Checkbox):
         }
         super().__init__(value, **kwargs_checkbox)
 
-        self.change(fn=None, _js='function(checked){ inputAccordionChecked("' + self.accordion_id + '", checked); }', inputs=[self])
+        self.change(fn=None, _js=ui_js.input_accordion_checked(self.accordion_id), inputs=[self])
 
         kwargs_accordion = {
             **kwargs,

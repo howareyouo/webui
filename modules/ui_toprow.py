@@ -1,6 +1,6 @@
 import gradio as gr
 
-from modules import shared, ui_prompt_styles, ui_prompt_history
+from modules import shared, ui_prompt_styles, ui_prompt_history, ui_js
 import modules.images
 
 from modules.ui_components import ToolButton
@@ -51,6 +51,10 @@ class Toprow:
         else:
             self.create_submit_box()
             self.create_compact_toprow()
+
+        missing = [name for name in ("prompt", "negative_prompt", "ui_styles") if getattr(self, name, None) is None]
+        if missing:
+            raise RuntimeError(f"Toprow ({self.id_part}) was built without required components: {', '.join(missing)}")
 
     def create_classic_toprow(self):
         self.create_prompts()
@@ -113,7 +117,7 @@ class Toprow:
                     shared.state.interrupt()
 
             self.skip.click(fn=shared.state.skip)
-            self.interrupt.click(fn=interrupt_function, _js='function(){ showSubmitInterruptingPlaceholder("' + self.id_part + '"); }')
+            self.interrupt.click(fn=interrupt_function, _js=ui_js.show_submit_interrupting_placeholder(self.id_part))
             self.interrupting.click(fn=interrupt_function)
 
     def create_tools_row(self):
@@ -138,7 +142,7 @@ class Toprow:
 
             self.clear_prompt_button.click(
                 fn=lambda *x: x,
-                _js="confirm_clear_prompt",
+                _js=ui_js.confirm_clear_prompt(),
                 inputs=[self.prompt, self.negative_prompt],
                 outputs=[self.prompt, self.negative_prompt],
             )

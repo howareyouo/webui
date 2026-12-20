@@ -8,7 +8,7 @@ import sys
 
 import gradio as gr
 from modules.paths import data_path
-from modules import shared, ui_tempdir, script_callbacks, infotext_versions, images, prompt_parser, errors, devices
+from modules import shared, ui_tempdir, script_callbacks, infotext_versions, images, prompt_parser, errors, devices, ui_js
 from PIL import Image
 
 sys.modules['modules.generation_parameters_copypaste'] = sys.modules[__name__]  # alias for old name
@@ -148,7 +148,7 @@ def connect_paste_params_buttons():
             need_send_dementions = destination_width_component and binding.tabname != 'inpaint'
             if isinstance(binding.source_image_component, gr.Gallery):
                 func = send_image_and_dimensions if need_send_dementions else image_from_url_text
-                jsfunc = "extract_image_from_gallery"
+                jsfunc = ui_js.extract_image_from_gallery()
             else:
                 func = send_image_and_dimensions if need_send_dementions else lambda x: x
                 jsfunc = None
@@ -175,7 +175,7 @@ def connect_paste_params_buttons():
 
         binding.paste_button.click(
             fn=None,
-            _js=f"switch_to_{binding.tabname}",
+            _js=ui_js.switch_to(binding.tabname),
             inputs=None,
             outputs=None,
             show_progress=False,
@@ -643,7 +643,7 @@ def connect_paste(button, paste_fields, input_comp, override_settings_component,
     )
     button.click(
         fn=None,
-        _js=f"recalculate_prompts_{tabname}",
+        _js=ui_js.recalculate_prompts(tabname),
         inputs=[],
         outputs=[],
         show_progress=False,

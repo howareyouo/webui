@@ -5,7 +5,7 @@ import os.path
 
 import gradio as gr
 
-from modules import infotext_utils, images, sysinfo, errors, ui_extra_networks
+from modules import infotext_utils, images, sysinfo, errors, ui_extra_networks, ui_js
 from modules.ui_common import create_refresh_button
 
 
@@ -39,7 +39,7 @@ class UserMetadataEditor:
         self.extra_field_components = []
 
     def get_user_metadata(self, name):
-        item = self.page.items.get(name, {})
+        item = self.page.find_item(name, {})
 
         user_metadata = item.get('user_metadata', None)
         if not user_metadata:
@@ -72,10 +72,10 @@ class UserMetadataEditor:
 
         self.html_status = gr.HTML(elem_classes="edit-user-metadata-status")
 
-        self.button_cancel.click(fn=None, _js="closePopup")
+        self.button_cancel.click(fn=None, _js=ui_js.close_popup())
 
     def get_card_html(self, name):
-        item = self.page.items.get(name, {})
+        item = self.page.find_item(name, {})
 
         preview_url = item.get("preview", None)
 
@@ -103,7 +103,7 @@ class UserMetadataEditor:
         return os.path.basename(path)
 
     def get_metadata_table(self, name):
-        item = self.page.items.get(name, {})
+        item = self.page.find_item(name, {})
         try:
             filename = item["filename"]
             shorthash = item.get("shorthash", None)
@@ -142,7 +142,7 @@ class UserMetadataEditor:
         ]
 
     def write_user_metadata(self, name, metadata):
-        item = self.page.items.get(name, {})
+        item = self.page.find_item(name, {})
         filename = item.get("filename", None)
         basename, ext = os.path.splitext(filename)
 
@@ -163,7 +163,7 @@ class UserMetadataEditor:
     def setup_save_handler(self, button, func, components):
         button\
             .click(fn=func, inputs=[self.edit_name_input, *components], outputs=[])\
-            .then(fn=None, _js="function(name){closePopup(); extraNetworksRefreshSingleCard(" + json.dumps(self.page.name) + "," + json.dumps(self.tabname) + ", name, " + json.dumps(self.page.extra_networks_tabname) + ");}", inputs=[self.edit_name_input], outputs=[])
+            .then(fn=None, _js=ui_js.extra_networks_close_popup_and_refresh_single_card(self.page.name, self.tabname, self.page.extra_networks_tabname), inputs=[self.edit_name_input], outputs=[])
 
     def create_extra_fields(self):
         for field in self.extra_fields:
@@ -203,7 +203,7 @@ class UserMetadataEditor:
         if len(gallery) == 0:
             return self.get_card_html(name), "There is no image in gallery to save as a preview."
 
-        item = self.page.items.get(name, {})
+        item = self.page.find_item(name, {})
 
         index = int(index)
         index = 0 if index < 0 else index
@@ -221,12 +221,12 @@ class UserMetadataEditor:
     def setup_ui(self, gallery):
         self.button_replace_preview.click(
             fn=self.save_preview,
-            _js=f"function(x, y, z){{return [selected_gallery_index_id('{self.tabname + '_gallery_container'}'), y, z]}}",
+            _js=ui_js.selected_gallery_index_id(self.tabname + '_gallery_container'),
             inputs=[self.edit_name_input, gallery, self.edit_name_input],
             outputs=[self.html_preview, self.html_status]
         ).then(
             fn=None,
-            _js="function(name){extraNetworksRefreshSingleCard(" + json.dumps(self.page.name) + "," + json.dumps(self.tabname) + ", name, " + json.dumps(self.page.extra_networks_tabname) + ");}",
+            _js=ui_js.extra_networks_refresh_single_card(self.page.name, self.tabname, self.page.extra_networks_tabname),
             inputs=[self.edit_name_input],
             outputs=[]
         )

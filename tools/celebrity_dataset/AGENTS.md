@@ -1,76 +1,84 @@
-# celebrity_dataset 开发说明
+# celebrity_dataset dev notes
 
-从多个图片搜索源按人名抓图，裁成 512×512 人脸图，供 Textual Inversion 训练；
-`check_identity.py` 用 InsightFace 找出与集合中心不像的图。
+Scrapes images by person name from multiple image search sources, crops them to 512×512 face images
+for Textual Inversion training; `check_identity.py` uses InsightFace to flag images that don't match
+the set's centroid.
 
-两个脚本只是 CLI 入口，全部逻辑在 `cds/` 包里。
+Both scripts are only CLI entry points; all logic lives in the `cds/` package.
 
-## 目录结构
+## Directory layout
 
-| 路径 | 职责 |
+| Path | Responsibility |
 | --- | --- |
-| `build_dataset.py` | 建集入口：argparse 在 `cds/build.py`，这里只有 docstring |
-| `check_identity.py` | 查身份入口，argparse 在 `cds/identity.py` |
-| `cds/config.py` | 全部常量：请求头、各源 URL、正则、`DEFAULT_TERMS` |
-| `cds/util.py` | `qdisp`（控制台安全输出）、`clean_html`、`upgrade_wikimedia`、`strip_query` |
-| `cds/net.py` | `fetch_image`：下载 + 尺寸/比例/格式过滤 |
-| `cds/imaging.py` | 清晰度、方形裁剪、平均哈希、汉明距离、拼图 |
-| `cds/faces.py` | mediapipe 人脸检测、InsightFace 朝向/多脸检查 |
-| `cds/build.py` | 候选汇总、下载→过滤→保存主循环、断点续跑 |
-| `cds/identity.py` | medoid 相似度、可疑名单、隔离 |
-| `cds/sources/__init__.py` | `AGGREGATORS`/`ALL_SOURCES` 注册表与 `dispatch()` |
-| `cds/sources/<name>.py` | 每个来源一个模块，统一返回 `[(asset_id, url)]` |
-| `docs/embedding-training.md` | 建集之后的 TI 训练手册：已验证默认配方（24 张精选图、4 向量、150 步、lr 0.004、`subject.txt`、原生 `v1-5-pruned-emaonly`；成品 `krystal_jung_v15` 实测优于 darkphoenix 版 `krystal_jung_mv4`）、celebrity 批画像与高赞参考档案、其它高评价路线（8 向量/长训/LoRA）、krystal 单向量基线、底模选择与原生 base 对比实测、训练加速与 UI 占用检查（默认 xformers/SDP/channels_last + torch.compile UNet，11.4→3.4 s/step）、`tools/train_embedding.py` 用法、踩坑与验收 |
-| `docs/celebrity-training-methods.md` | 从 `models/embeddings/celebrity/` 存档提炼的高评价训练方式独立参考：JG 短训、短训高向量、4000 步 10 向量组、Subject 精修、长训单人配方、SoloTI 大向量、高下载极端范数警示，含可复用命令、参数映射与完整档案表 |
+| `build_dataset.py` | Dataset build entry: argparse is in `cds/build.py`, this file only has a docstring |
+| `check_identity.py` | Identity check entry, argparse in `cds/identity.py` |
+| `SKILL.md` | One-shot workflow skill (`celebrity-embedding`): pass a person name, runs build→identity check→pick 24→train→validate per this doc |
+| `cds/config.py` | All constants: headers, per-source URLs, regexes, `DEFAULT_TERMS` |
+| `cds/util.py` | `qdisp` (console-safe output), `clean_html`, `upgrade_wikimedia`, `strip_query` |
+| `cds/net.py` | `fetch_image`: download + size/aspect/format filtering |
+| `cds/imaging.py` | Sharpness, square crop, average hash, Hamming distance, contact sheet |
+| `cds/faces.py` | mediapipe face detection, InsightFace orientation/multi-face check |
+| `cds/build.py` | Candidate aggregation, download→filter→save main loop, resume |
+| `cds/identity.py` | medoid similarity, suspect list, quarantine |
+| `cds/sources/__init__.py` | `AGGREGATORS`/`ALL_SOURCES` registry and `dispatch()` |
+| `cds/sources/<name>.py` | One module per source, uniformly returns `[(asset_id, url)]` |
+| `docs/embedding-training.md` | TI training manual after building a dataset: validated default recipe (24 curated images, 4 vectors, 150 steps, lr 0.004, `subject.txt`, native `v1-5-pruned-emaonly`; finished `krystal_jung_v15` tested better than darkphoenix `krystal_jung_mv4`), celebrity batch profile and top-voted reference profiles, other high-rated routes (8 vectors / long training / LoRA), krystal single-vector baseline, base model choice and native base comparison tests, training acceleration and UI occupancy check (default xformers/SDP/channels_last + torch.compile UNet, 11.4→3.4 s/step), `tools/train_embedding.py` usage, pitfalls and validation |
+| `docs/celebrity-training-methods.md` | Standalone reference on high-rated training methods distilled from `models/embeddings/celebrity/` archive: JG short training, short-training high-vector, 4000-step 10-vector group, Subject refinement, long-training solo recipes, SoloTI large vectors, high-download extreme-norm warning, with reusable commands, parameter mapping and full profile table |
 
-`indonesia.py` 同时实现 Popbela 和 IDN Times，两者是同一套 CMS。
+`indonesia.py` implements both Popbela and IDN Times; they share the same CMS.
 
-## 运行
+## Running
 
 ```bash
-# 建集（auto 源，含韩/日/越/印尼/维基/Yandex/360/bing）
+# Build dataset (auto sources, incl. Korean/Japanese/Vietnamese/Indonesian/Wikimedia/Yandex/360/bing)
 venv/Scripts/python.exe tools/celebrity_dataset/build_dataset.py "krystal jung" \
     --out train/krystal_jung --queries "크리스탈 정,정수정" --count 120
 
-# 续跑同一目录即可补图；加 --source 单源排查
+# Re-run on the same dir to top up; use --source to isolate one source
 venv/Scripts/python.exe tools/celebrity_dataset/build_dataset.py "krystal jung" \
     --out train/krystal_jung --source daum --count 10
 
-# 身份一致性检查，可选隔离
+# Identity consistency check, optional quarantine
 venv/Scripts/python.exe tools/celebrity_dataset/check_identity.py train/krystal_jung --quarantine
 ```
 
-## 新增一个来源
+## Adding a source
 
-1. `cds/config.py` 加 URL、请求头（并进 `SOURCE_HEADERS`）、解析正则。
-2. `cds/sources/` 加模块，函数返回 `[(asset_id, url)]`；asset_id 用于日志和去重，
-   同一资产在不同页必须稳定。
-3. `cds/sources/__init__.py` 在 `dispatch()` 注册，并按定位加入 `AGGREGATORS`
-   （`auto` 会跑；`ALL_SOURCES` 自动包含）。
-4. `cds/build.py` 的 `SOURCE_CHOICES` 加名字，否则 `--source` 不接受。
-5. `README.md` 的来源表补一行：每查询上限、是否需要分页参数。
-6. 实测：单源小跑，确认日志里的 `+N` 与预期量级一致，再更新 README 的数字。
+1. Add URL, headers (and into `SOURCE_HEADERS`), parse regexes in `cds/config.py`.
+2. Add a module in `cds/sources/` returning `[(asset_id, url)]`; asset_id is used for logs and
+   dedupe, and must stay stable for the same asset across pages.
+3. Register it in `dispatch()` in `cds/sources/__init__.py` and place it in `AGGREGATORS`
+   (`auto` runs it; `ALL_SOURCES` includes it automatically).
+4. Add the name to `SOURCE_CHOICES` in `cds/build.py`, otherwise `--source` rejects it.
+5. Add a row to the README source table: per-query cap, whether it needs a page parameter.
+6. Test: run a small single-source build, confirm the `+N` in the log matches the expected order
+   of magnitude, then update the numbers in README.
 
-## 硬性约束
+## Hard constraints
 
-- **控制台编码**：Windows 下 stdout 是 cp1252，任何含非 ASCII 的日志（查询词、URL）
-  必须走 `qdisp()`，否则脚本直接崩。
-- **Wikimedia**：`gsrlimit=20`，写成 50 会触发 CirrusSearch too busy。
-- **Yahoo JP**：只取 `"url"` 字段且跳过 `yimg.jp`（那是约 200px 的缩略代理），
-  再 `strip_query(upgrade_wikimedia(...))` 取原图。
-- **去 query 取原图**：Daum/Yahoo JP/VnExpress/印尼站的原图都是去掉 `?tr=...`
-  等缩放参数后的裸路径。
-- **`_review/sources.csv` 兼作隔离屏蔽表**：`check_identity.py --quarantine`
-  把图移走后，`sources.csv` 里的行仍保留；建集启动时据此跳过这些 URL。
-  不要清空或丢弃这些行，否则续跑会重新下载被隔离的图。
-- **不要结束用户的 Chrome**：Getty 的 CDP 通道只连 `--remote-debugging-port=9222`
-  的 portable Chrome（`tmp/chrome132`，解压即用、不写注册表）；不要
-  `taskkill chrome.exe`。
-- **`--source html`** 缺 `--html` 时必须 `SystemExit`，别静默返回空列表。
+- **Console encoding**: on Windows stdout is cp1252, so any log containing non-ASCII (query terms,
+  URLs) must go through `qdisp()`, otherwise the script crashes.
+- **Wikimedia**: `gsrlimit=20`; setting it to 50 triggers CirrusSearch too busy.
+- **Yahoo JP**: only take the `"url"` field and skip `yimg.jp` (that's a ~200px thumbnail proxy),
+  then `strip_query(upgrade_wikimedia(...))` to get the original.
+- **Strip query to get originals**: original images on Daum/Yahoo JP/VnExpress/Indonesian sites are
+  the bare path with scaling params like `?tr=...` removed.
+- **`_review/sources.csv` doubles as the quarantine blocklist**: when `check_identity.py --quarantine`
+  moves an image away, its row stays in `sources.csv`; the build skips those URLs on start-up.
+  Never clear or drop those rows, otherwise resume re-downloads quarantined images.
+- **ThePlace**: both `search/` and person galleries require `Cookie: tp_js=1` (else a 403 challenge page);
+  only English names are recognized, and a query whose gallery isn't found is skipped. Thumbnails in
+  the listing are 400px `/cache/storage/...-gthumb-gpdatah400.jpg`; derive originals by replacing
+  `/cache/storage/` with `/storage/` and stripping the `-gthumb-gpdatah\d+` suffix. Paging is
+  `?page=N` (1-based).
+- **Don't kill the user's Chrome**: Getty's CDP channel only connects to the portable Chrome with
+  `--remote-debugging-port=9222` (`tmp/chrome132`, extracted, no registry writes); don't run
+  `taskkill chrome.exe`.
+- **`--source html`** without `--html` must raise `SystemExit`; never silently return an empty list.
 
-## 校验
+## Validation
 
-本项目没有测试套件。改完跑：
+This project has no test suite. After changes run:
 
 ```bash
 venv/Scripts/python.exe -m ruff check tools/celebrity_dataset/
@@ -78,7 +86,7 @@ venv/Scripts/python.exe tools/celebrity_dataset/build_dataset.py --help
 venv/Scripts/python.exe tools/celebrity_dataset/check_identity.py --help
 venv/Scripts/python.exe -c "import sys; sys.path.insert(0,'tools/celebrity_dataset'); import cds.build, cds.identity, cds.sources"
 
-# 端到端（会加载 mediapipe，约 30–60 秒），跑完删掉临时目录
+# End-to-end (loads mediapipe, ~30–60 s), delete the temp dir afterwards
 venv/Scripts/python.exe tools/celebrity_dataset/build_dataset.py "krystal jung" \
     --out tmp/refactor_check --source daum --count 2
 rm -rf tmp/refactor_check tools/celebrity_dataset/cds/__pycache__ \

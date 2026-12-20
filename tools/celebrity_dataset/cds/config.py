@@ -29,6 +29,10 @@ POPBELA_HEADERS = {"User-Agent": UA, "Accept-Language": "id-ID,id;q=0.9",
                    "Referer": "https://www.popbela.com/"}
 IDNTIMES_HEADERS = {"User-Agent": UA, "Accept-Language": "id-ID,id;q=0.9",
                     "Referer": "https://www.idntimes.com/"}
+THEPLACE_HOST = "https://theplace-2.com"
+# theplace-2.com gates HTML behind a JS cookie challenge (403 without tp_js=1).
+THEPLACE_HEADERS = {"User-Agent": UA, "Accept-Language": "en-US,en;q=0.9",
+                    "Referer": THEPLACE_HOST + "/", "Cookie": "tp_js=1"}
 
 SOURCE_HEADERS = {
     "naver": NAVER_HEADERS,
@@ -42,6 +46,7 @@ SOURCE_HEADERS = {
     "vnexpress": VNEXPRESS_HEADERS,
     "popbela": POPBELA_HEADERS,
     "idntimes": IDNTIMES_HEADERS,
+    "theplace": THEPLACE_HEADERS,
 }
 
 NAVER_SEARCH = "https://search.naver.com/search.naver"
@@ -55,6 +60,8 @@ YAHOO_JP_SEARCH = "https://search.yahoo.co.jp/image/search"
 VNEXPRESS_SEARCH = "https://timkiem.vnexpress.net/"
 POPBELA_SEARCH = "https://www.popbela.com/search"
 IDNTIMES_SEARCH = "https://www.idntimes.com/search"
+THEPLACE_SEARCH = THEPLACE_HOST + "/search/"
+THEPLACE_GALLERY = THEPLACE_HOST + "/photos"
 DEFAULT_TERMS = ("gettyimages", "getty", "editorial", "red carpet", "premiere",
                  "fashion show", "event", "actress", "portrait", "photos")
 
@@ -76,4 +83,9 @@ POPBELA_RE = re.compile(
 IDNTIMES_RE = re.compile(
     r"https?://image\.idntimes\.com/post/[^\"'\s<>?]+?\.(?:jpe?g|png|webp)", re.IGNORECASE)
 PAGE_LINK_RE = re.compile(r"gallery-footer-pagination.*?</(?:nav|div)>", re.DOTALL)
+# Gallery/search item: link to the pic page followed by its 400px cached thumbnail.
+THEPLACE_ITEM_RE = re.compile(
+    r'href="/photos/([^"/]+)/pic-(\d+)\.html">\s*<img src="(/cache/storage/[^"]+)"')
+# Thumbnail suffix that sits before the extension; originals live under /storage/.
+THEPLACE_THUMB_SUFFIX_RE = re.compile(r"-gthumb-gpdatah\d+(?=\.\w+$)")
 BS = chr(92)

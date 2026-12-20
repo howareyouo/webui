@@ -17,7 +17,7 @@ from .sources.naver import naver_proxy_url
 from .util import qdisp
 
 SOURCE_CHOICES = ["auto", "all", "getty", "direct", "cdp", "html", "bing",
-                  "naver", "yandex", "360", "wikimedia",
+                  "naver", "yandex", "theplace", "360", "wikimedia",
                   "daum", "yahoojp", "vnexpress", "popbela", "idntimes"]
 
 

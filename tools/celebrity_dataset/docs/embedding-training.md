@@ -1,94 +1,100 @@
-# Embedding 训练指南（Textual Inversion）
+# Embedding training guide (Textual Inversion)
 
-这份文档固化以下经验，目标是下次训练任何人的 embedding 时一次出可用文件：
+This document locks in the experience below so that the next time we train an embedding for anyone,
+the first run produces a usable file:
 
-- **默认配方（2026-12-20 实测验收）**：24 张精选图、4 向量、150 步、lr 0.004，
-  底模用已下载的原生 `models/Stable-diffusion/v1-5-pruned-emaonly.safetensors`。
-  按该配方训练的 `krystal_jung_v15` 在 4 个底模、3 个种子下均出自然写实人脸，
-  优于在 darkphoenix 上训练的 `krystal_jung_mv4`（后者同参数下明显风格化）。
-  新人物默认用原生 base + 本风格训练。
-- **训练加速（2026-12-20 实测，已默认开启）**：xformers + SDP + channels_last + torch.compile UNet，
-  约 3.4 s/step（基线 11.4 s/step，150 步约 8–10 分钟）；训练前自动检测 7860/7861，
-  UI 在运行时会提示先关闭（最多等 120 秒）。
-- 2026-12-19 训练 `krystal_jung` 的踩坑与单向量基线流程（292 张、2400 步、16 分钟），
-  只在数据集很大或需要复用旧流程时使用。
-- 2026-12-20 对 `models/embeddings/celebrity/`（83 个 `.pt`、106 份 `.info`）的逐项分析，
-  以及高赞 JG/SoloTI 系作者公开的配方（[JG settings as of July 2023](https://imgur.com/a/d348H3k)）。
-  存档里的配方族、可复用命令与完整档案表见独立文档
-  [`celebrity-training-methods.md`](celebrity-training-methods.md)。
+- **Default recipe (validated 2026-12-20)**: 24 curated images, 4 vectors, 150 steps, lr 0.004,
+  base model is the already-downloaded native `models/Stable-diffusion/v1-5-pruned-emaonly.safetensors`.
+  `krystal_jung_v15`, trained with this recipe, produces natural realistic faces on 4 base models and
+  3 seeds, better than `krystal_jung_mv4` trained on darkphoenix (the latter is clearly stylized under the
+  same parameters). New people use native base + this style by default.
+- **Training acceleration (measured 2026-12-20, on by default)**: xformers + SDP + channels_last +
+  torch.compile UNet, ~3.4 s/step (baseline 11.4 s/step, 150 steps ~8–10 min); before training it detects
+  7860/7861 and asks you to close a running UI first (waits up to 120 seconds).
+- The pitfalls from training `krystal_jung` on 2026-12-19 and the single-vector baseline workflow (292
+  images, 2400 steps, 16 min); only used when the dataset is very large or when reusing the old flow.
+- The item-by-item analysis on 2026-12-20 of `models/embeddings/celebrity/` (83 `.pt`, 106 `.info`), and
+  publicly shared recipes from top-voted JG/SoloTI authors
+  ([JG settings as of July 2023](https://imgur.com/a/d348H3k)).
+  Recipe families in the archive, reusable commands and the full profile table are in the standalone doc
+  [`celebrity-training-methods.md`](celebrity-training-methods.md).
 
-想要 celebrity 批那种质量，用「从大集精选 24 张 + 4 向量 + 150 步短训 + `subject.txt`」；
-后文另列 8 向量、长训、LoRA 等其它高评价路线。
+To reach the quality of the celebrity batch, use "curate 24 from a large set + 4 vectors + 150-step short
+training + `subject.txt`"; the rest of this doc lists other high-rated routes such as 8 vectors, long
+training and LoRA.
 
-## Celebrity 批的画像（本地存档实测）
+## Celebrity batch profile (measured on the local archive)
 
-- 底模：几乎全是原生 SD1.5（`v1-5-pruned-emaonly` 44、`v1-5-pruned` 11、`sd-v1-4` 6），
-  clip skip 1、512×512；另有 3 个 1024 维的 SD2.1 文件。
-- 向量数：80 个 SD1.5 `.pt` 里 79 个是多向量（2–10 为主，最高 50），单向量只有 1 个。
-- 步数：中位数 3000，范围 129–10999；`.info` 描述里的训练集集中在 12–40 张，且强调 closeups。
-- 单向量范数（总范数 / √向量数）：p10 / 中位 / p90 = 1.06 / 6.84 / 12.16。
-  高赞 JG 短训（4–8 向量、119–140 步、15 张图）单向量范数只有 1.0–1.4。
-- 高赞样本：`emwats0n`（644 赞，140 步，4 向量，`v1-5-pruned-emaonly`）、
-  `koh_amberheard`（589 赞，8000 步，10 向量）、`eliol69`（503 赞，2999 步，12 向量）、
-  `emmastone`（369 赞，7499 步，2 向量）。
+- Base models: almost all native SD1.5 (`v1-5-pruned-emaonly` 44, `v1-5-pruned` 11, `sd-v1-4` 6),
+  clip skip 1, 512×512; plus 3 SD2.1 files with 1024 dims.
+- Vector count: of 80 SD1.5 `.pt` files, 79 are multi-vector (mostly 2–10, max 50), only 1 is single-vector.
+- Steps: median 3000, range 129–10999; training sets in `.info` descriptions cluster at 12–40 images, and
+  emphasize closeups.
+- Per-vector norm (total norm / √vectors): p10 / median / p90 = 1.06 / 6.84 / 12.16.
+  Top-voted JG short training (4–8 vectors, 119–140 steps, 15 images) has per-vector norm only 1.0–1.4.
+- Top-voted samples: `emwats0n` (644 votes, 140 steps, 4 vectors, `v1-5-pruned-emaonly`),
+  `koh_amberheard` (589 votes, 8000 steps, 10 vectors), `eliol69` (503 votes, 2999 steps, 12 vectors),
+  `emmastone` (369 votes, 7499 steps, 2 vectors).
 
-## 高赞 celebrity embedding 参考档案（本地存档）
+## Top-voted celebrity embedding reference profiles (local archive)
 
-从本地 `models/embeddings/celebrity/` 的 83 个可读 SD1.5 `.pt` 按点赞/下载筛出，
-参数（向量数、step、底模、单向量范数）是把 `.pt` 实际加载后测得的：
+Filtered from the 83 readable SD1.5 `.pt` files in local `models/embeddings/celebrity/` by votes/downloads;
+the parameters (vectors, step, base model, per-vector norm) were measured by actually loading the `.pt`:
 
-| 文件 | 人物（系列） | 赞 / 下载 | 向量 | 步数 | 底模 | 单向量范数 | 数据集 / 备注 |
+| File | Person (series) | Votes / downloads | Vectors | Steps | Base model | Per-vector norm | Dataset / notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `emwats0n` | Emma Watson (JG) | 644 / 15324 | 4 | 140 | v1-5-pruned-emaonly | 1.00 | 15 张图，JG 设置 |
-| `j3nna0rt3ga` | Jenna Ortega [JG] | 186 / 2671 | 4 | 135 | v1-5-pruned-emaonly | 1.01 | 15 张图；作者换掉 6 张重训，称旧版微笑时不像 |
-| `gg4d0t` | Gal Gadot | 175 / 2130 | 4 | 130 | v1-5-pruned-emaonly | 1.06 | 15 张图，JG 设置 |
-| `emst0ne` | Emma Stone | 68 / 609 | 8 | 135 | v1-5-pruned-emaonly | 1.05 | 15 张图，JG 设置；8 向量短训样本 |
-| `emm4St0n3` | Emma Stone | 41 / 433 | 8 | 135 | v1-5-pruned | 1.37 | 同上系列的另一版 |
-| `NaomiScott` | Naomi Scott | 68 / 584 | 16 | 150 | v1-5-pruned-emaonly | 1.36 | 短训高向量数样本 |
-| `mbe11ucci` | Monica Bellucci (JG) | — / 2274 | 4 | 120 | v1-5-pruned-emaonly | 1.02 | 15 张图；作者另发 130 步版 `mbe11ucci_130`（1.05），称脸显老一些 → 中间检查点要挑 |
-| `p3cruz` | Penelope Cruz | 297 / 2739 | 2 | 1000 | v1-5-pruned-emaonly | 2.35 | 18 张图，作者 “usual settings” |
-| `alyd3bc4r` | Alycia Debnam-Carey (JG) | 84 / 850 | 5 | 1000 | v1-5-pruned-emaonly | 3.41 | 18 张图，同一设置；向量数不同范数也不同 |
-| `jenniferc` | Jennifer Connelly | 33 / 359 | 4 | 1675 | v1-5-pruned-emaonly | 3.97 | 24 张图，GA 6（最接近本机 mv4 的图数） |
-| `koh_pokimane` | Pokimane | 361 / 4581 | 10 | 2749 | sd-v1-5-pruned-emaonly | 6.30 | `koh_` 长训系列 |
-| `eliol69` | Elizabeth Olsen | 503 / 4759 | 12 | 2999 | v1-5-pruned | 5.80 | 高赞长训 |
-| `emiliaCl1` 等 | Emilia Clarke / Emily Blunt / Jessica Alba / Emma Stone / Naomi Scott | 35–84 / 413–891 | 6–10 | 4000 | v1-5-pruned-emaonly | 6.67–7.20 | 4000 步系列（`emiliaCl1`、`emilyB3`、`jessicaAlb`、`emmaSto1`、`naomiSco1`、`elizaD1`、`evagr33n`），范数集中在 7 左右 |
-| `m3w1nst34d` | Mary Elizabeth Winstead | 129 / 1306 | 2 | 4200 | sd-v1-5-pruned | 6.13 | 18 张图，2 向量长训 |
-| `evagreen` | Eva Green | 28 / 353 | 2 | 4179 | v1-5-pruned-emaonly | 7.74 | 40 张图，lr 0.005，batch 1 / GA 1 |
-| `abrie_subject` | Alison Brie | 70 / 1146 | 3 | 4476 | v1-5-pruned-emaonly | 6.81 | 高质量人脸 closeups，翻转并裁剪后训练 |
-| `scarjo_subject` | Scarlett Johansson | 38 / 607 | 3 | 5433 | v2-1_512-nonema | 6.28 | SD2.1（1024 维）；分段 lr + grad clip norm 0.1，14 张图 |
-| `AnyaT_SoloTI` | Anya Taylor-Joy | 72 / 771 | 38 | 6000 | v1-5-pruned-emaonly | 8.72 | SoloTI 大向量数系列（同系列 `EvaG_SoloTI` 19 向量 / 200 步、`SaoirseR_SoloTI` 38 向量 / 200 步） |
-| `emmastone` | Emma Stone | 369 / 4291 | 2 | 7499 | sd-v1-4 | 7.07 | 高赞老长训，2 向量 |
-| `koh_amberheard` | Amber Heard | 589 / 6308 | 10 | 8000 | sd-v1-5-pruned-emaonly | 11.22 | 本地最高赞长训，范数 11.2 |
-| `macfoyv12` | Mackenzie Foy | 220 / 2355 | 7 | 10999 | v1-5-pruned | 9.40 | 10999 步，作者标注 v1.2 |
+| `emwats0n` | Emma Watson (JG) | 644 / 15324 | 4 | 140 | v1-5-pruned-emaonly | 1.00 | 15 images, JG settings |
+| `j3nna0rt3ga` | Jenna Ortega [JG] | 186 / 2671 | 4 | 135 | v1-5-pruned-emaonly | 1.01 | 15 images; author replaced 6 and retrained, said the old one didn't look like her when smiling |
+| `gg4d0t` | Gal Gadot | 175 / 2130 | 4 | 130 | v1-5-pruned-emaonly | 1.06 | 15 images, JG settings |
+| `emst0ne` | Emma Stone | 68 / 609 | 8 | 135 | v1-5-pruned-emaonly | 1.05 | 15 images, JG settings; 8-vector short-training sample |
+| `emm4St0n3` | Emma Stone | 41 / 433 | 8 | 135 | v1-5-pruned | 1.37 | Another version of the same series |
+| `NaomiScott` | Naomi Scott | 68 / 584 | 16 | 150 | v1-5-pruned-emaonly | 1.36 | Short-training high-vector sample |
+| `mbe11ucci` | Monica Bellucci (JG) | — / 2274 | 4 | 120 | v1-5-pruned-emaonly | 1.02 | 15 images; author also released a 130-step `mbe11ucci_130` (1.05), said the face looks older → pick among intermediate checkpoints |
+| `p3cruz` | Penelope Cruz | 297 / 2739 | 2 | 1000 | v1-5-pruned-emaonly | 2.35 | 18 images, author's "usual settings" |
+| `alyd3bc4r` | Alycia Debnam-Carey (JG) | 84 / 850 | 5 | 1000 | v1-5-pruned-emaonly | 3.41 | 18 images, same settings; different vector count → different norm |
+| `jenniferc` | Jennifer Connelly | 33 / 359 | 4 | 1675 | v1-5-pruned-emaonly | 3.97 | 24 images, GA 6 (closest image count to local mv4) |
+| `koh_pokimane` | Pokimane | 361 / 4581 | 10 | 2749 | sd-v1-5-pruned-emaonly | 6.30 | `koh_` long-training series |
+| `eliol69` | Elizabeth Olsen | 503 / 4759 | 12 | 2999 | v1-5-pruned | 5.80 | High-vote long training |
+| `emiliaCl1` etc. | Emilia Clarke / Emily Blunt / Jessica Alba / Emma Stone / Naomi Scott | 35–84 / 413–891 | 6–10 | 4000 | v1-5-pruned-emaonly | 6.67–7.20 | 4000-step series (`emiliaCl1`, `emilyB3`, `jessicaAlb`, `emmaSto1`, `naomiSco1`, `elizaD1`, `evagr33n`), norms clustered around 7 |
+| `m3w1nst34d` | Mary Elizabeth Winstead | 129 / 1306 | 2 | 4200 | sd-v1-5-pruned | 6.13 | 18 images, 2-vector long training |
+| `evagreen` | Eva Green | 28 / 353 | 2 | 4179 | v1-5-pruned-emaonly | 7.74 | 40 images, lr 0.005, batch 1 / GA 1 |
+| `abrie_subject` | Alison Brie | 70 / 1146 | 3 | 4476 | v1-5-pruned-emaonly | 6.81 | High-quality face closeups, flipped and cropped before training |
+| `scarjo_subject` | Scarlett Johansson | 38 / 607 | 3 | 5433 | v2-1_512-nonema | 6.28 | SD2.1 (1024 dims); staged lr + grad clip norm 0.1, 14 images |
+| `AnyaT_SoloTI` | Anya Taylor-Joy | 72 / 771 | 38 | 6000 | v1-5-pruned-emaonly | 8.72 | SoloTI large-vector series (same series `EvaG_SoloTI` 19 vectors / 200 steps, `SaoirseR_SoloTI` 38 vectors / 200 steps) |
+| `emmastone` | Emma Stone | 369 / 4291 | 2 | 7499 | sd-v1-4 | 7.07 | High-vote old long training, 2 vectors |
+| `koh_amberheard` | Amber Heard | 589 / 6308 | 10 | 8000 | sd-v1-5-pruned-emaonly | 11.22 | Local top-voted long training, norm 11.2 |
+| `macfoyv12` | Mackenzie Foy | 220 / 2355 | 7 | 10999 | v1-5-pruned | 9.40 | 10999 steps, author labels v1.2 |
 
-备注：`mbe11ucci` 在 `.info` 里没有点赞统计（下载 2274）；`emwats0n` 描述里的 “140-step”
-对应存档 `step=140`，而 `gg4d0t`/`j3nna0rt3ga` 描述写 130/135、存档 `step=129/134`，
-差 1 步是 A1111 的步数计数口径，不影响复刻。
+Notes: `mbe11ucci` has no vote stats in `.info` (2274 downloads); the "140-step" in `emwats0n`'s description
+matches archive `step=140`, while `gg4d0t`/`j3nna0rt3ga` descriptions say 130/135 and archives say
+`step=129/134`; the 1-step difference is A1111's step counting convention and doesn't affect reproduction.
 
-从这些高赞档案可复用的结论：
+Reusable conclusions from these top-voted profiles:
 
-- **短训组（≤300 步，20 个）**：JG 系 130–150 步、4–8 向量、15 张图、原生 SD1.5，
-  单向量范数 1.0–1.4（`NaomiScott` 16 向量 1.36；例外 `Dana Scully` 250 步 5.04）。
-  本机 `krystal_jung_mv4`（150 步、4 向量、norm 1.24）正落在这个区间。
-- **中长训组（>300 步，63 个）**：1000–11000 步、以 2–12 向量为主（另有 26/38 向量的 SoloTI），
-  单向量范数多落在 2.4–11.2；4000 步、10 向量那批范数稳定在 6.7–7.2，
-  可作为“想更强身份绑定”时的目标区间。
-- **底模共同点**：高赞文件几乎全部是原生 SD1.5（`v1-5-pruned-emaonly` / `v1-5-pruned` /
-  `sd-v1-4`）。官方 `v1-5-pruned-emaonly.safetensors` 已下载到
-  `models/Stable-diffusion/`（4,265,146,304 字节，
-  SHA-256 `6ce0161689b3853acaa03779ec93eafe75a02f4ced659bee03f50797806fa2fa`），
-  可直接作为 `--ckpt` 使用。
-- **数据比步数重要**：`j3nna0rt3ga` 是换掉 6 张不理想图后重训才满意；`abrie_subject` 明确用
-  高质量人脸 closeup 翻转+裁剪；`jenniferc` 用 24 张图 + GA 6 就到 norm 3.97。
-- **步数不是越高越好**：同一作者把 Monica Bellucci 从 120 步训到 130 步，作者称 130 步版
-  看起来更显老——短训务必保留中间检查点（本机每 15–25 步存一份）逐一对比。
+- **Short-training group (≤300 steps, 20 items)**: JG-style 130–150 steps, 4–8 vectors, 15 images, native
+  SD1.5, per-vector norm 1.0–1.4 (`NaomiScott` 16 vectors 1.36; exception `Dana Scully` 250 steps 5.04).
+  Local `krystal_jung_mv4` (150 steps, 4 vectors, norm 1.24) falls exactly in this range.
+- **Medium/long-training group (>300 steps, 63 items)**: 1000–11000 steps, mostly 2–12 vectors (plus
+  26/38-vector SoloTI), per-vector norm mostly 2.4–11.2; the 4000-step, 10-vector batch stabilizes at
+  6.7–7.2, usable as the target range when "stronger identity binding" is wanted.
+- **Common base model**: top-voted files are almost all native SD1.5 (`v1-5-pruned-emaonly` / `v1-5-pruned` /
+  `sd-v1-4`). The official `v1-5-pruned-emaonly.safetensors` is already downloaded to
+  `models/Stable-diffusion/` (4,265,146,304 bytes, SHA-256
+  `6ce0161689b3853acaa03779ec93eafe75a02f4ced659bee03f50797806fa2fa`), usable directly as `--ckpt`.
+- **Data matters more than steps**: `j3nna0rt3ga` only became satisfactory after replacing 6 unideal images
+  and retraining; `abrie_subject` explicitly used high-quality face closeups flipped+cropped; `jenniferc`
+  reached norm 3.97 with 24 images + GA 6.
+- **More steps isn't better**: the same author trained Monica Bellucci from 120 to 130 steps and said the
+  130-step version looks older — short training must keep intermediate checkpoints (locally saved every
+  15–25 steps) and compare each one.
 
-## 默认配方：celebrity 风格多向量短训（已实测 v15）
+## Default recipe: celebrity-style multi-vector short training (validated as v15)
 
-### 2026-12-20 实测：`krystal_jung_mv4`（darkphoenix 版，保留为备选）
+### Measured 2026-12-20: `krystal_jung_mv4` (darkphoenix version, kept as alternative)
 
-从 `train/krystal_jung/`（292 张）中按清晰度/人脸占比/去重初筛并人工复选，取 24 张自然光
-人脸照（无 `.txt` 标签，根目录只放 jpg，来源清单与拼图见数据集 `_review/`），命令：
+From `train/krystal_jung/` (292 images), pre-filtered by sharpness/face ratio/dedupe and manually re-picked,
+took 24 natural-light face photos (no `.txt` labels, only jpg in root, source list and contact sheet in
+dataset `_review/`), command:
 
 ```bash
 venv/Scripts/python.exe -u tools/train_embedding.py \
@@ -99,22 +105,22 @@ venv/Scripts/python.exe -u tools/train_embedding.py \
     --save-every 25 --image-every 25 --log-dir textual_inversion/krystal_jung_mv4
 ```
 
-| 项目 | 值 |
+| Item | Value |
 | --- | --- |
-| 数据集 | 24 张（3 的倍数），无 captions，`subject.txt` |
-| 向量 / 步数 / lr | 4 向量 / 150 步 / `0.004` 常数 |
-| batch / gradient-step | 3 / 8（`N // 3`；15 张用 5，30 张用 10，1 step = 1 epoch） |
-| 底模 / clip skip | darkphoenixRealisticV10 / 1 |
-| latent 采样 / 保存 | `deterministic` / 每 25 步存 `.pt` 和预览图 |
-| 耗时 | 47.8 分钟（约 19 s/it；当时未开训练加速且与用户 Gradio UI 共用 RTX 4070；现默认加速后同配置约 8–10 分钟） |
-| 产物 | `models/embeddings/krystal_jung_mv4.pt`：step 150、shape `(4, 768)`、单向量范数 1.24 |
-| 验收 | 用户反馈效果优于 `krystal_jung` 单向量基线 |
-| 使用提示 | 提示词权重先用 `0.5–0.8`；1.0 容易偏精修/浓妆感 |
+| Dataset | 24 images (multiple of 3), no captions, `subject.txt` |
+| Vectors / steps / lr | 4 vectors / 150 steps / `0.004` constant |
+| batch / gradient-step | 3 / 8 (`N // 3`; 15 images → 5, 30 images → 10, 1 step = 1 epoch) |
+| Base model / clip skip | darkphoenixRealisticV10 / 1 |
+| Latent sampling / saving | `deterministic` / saves `.pt` and preview every 25 steps |
+| Duration | 47.8 min (~19 s/it; acceleration was off then and shared the RTX 4070 with the user's Gradio UI; with current default acceleration the same config takes ~8–10 min) |
+| Artifact | `models/embeddings/krystal_jung_mv4.pt`: step 150, shape `(4, 768)`, per-vector norm 1.24 |
+| Validation | User feedback: better than the `krystal_jung` single-vector baseline |
+| Usage tip | Start prompt weight at `0.5–0.8`; 1.0 easily looks over-retouched/heavy makeup |
 
-### 2026-12-20 实测：`krystal_jung_v15`（原生 base 版，当前推荐）
+### Measured 2026-12-20: `krystal_jung_v15` (native base version, currently recommended)
 
-同一数据集（`train/krystal_jung_mv4` 的 24 张）与 mv4 完全相同的参数，只把 `--ckpt`
-换成官方 `models/Stable-diffusion/v1-5-pruned-emaonly.safetensors`：
+Same dataset (24 images from `train/krystal_jung_mv4`) and exactly the same parameters as mv4, only `--ckpt`
+switched to the official `models/Stable-diffusion/v1-5-pruned-emaonly.safetensors`:
 
 ```bash
 venv/Scripts/python.exe -u tools/train_embedding.py \
@@ -125,52 +131,59 @@ venv/Scripts/python.exe -u tools/train_embedding.py \
     --save-every 25 --image-every 25 --log-dir textual_inversion/krystal_jung_v15
 ```
 
-| 项目 | 值 |
+| Item | Value |
 | --- | --- |
-| 数据集 / 参数 | 同 mv4（24 张、4 向量、150 步、lr 0.004、batch 3 / grad-step 8、`subject.txt`） |
-| 底模 / clip skip | `v1-5-pruned-emaonly.safetensors`（sha256 `6ce0161689…`）/ 1 |
-| 耗时 | 77.5 分钟（约 18.7–30.6 s/it；当时未开训练加速且与 UI 共用 RTX 4070，原因见“训练加速”一节；现默认加速后同配置约 8–10 分钟） |
-| 产物 | `models/embeddings/krystal_jung_v15.pt`：step 150、shape `(4, 768)`、单向量范数 **1.37** |
-| 中间检查点 | `textual_inversion/krystal_jung_v15/2026-12-20/krystal_jung_v15/embeddings/krystal_jung_v15-{25,50,75,100,125,150}.pt` + 同名预览图 |
-| 对比验收 | 种子 1234 / 42 / 202，权重 0.7，提示词 `a close-up photo of (<name>:0.7), a korean woman, natural light, 35mm photo`，28 步 Euler a；在 vanilla、darkphoenix、anotherRealisticMix3、qchanRealisticMix_v40 四个底模上 v15 全部自然写实；mv4 同条件全部明显风格化/塑料感，在 vanilla 上更出现老者面孔 |
-| 对比图 | `tmp/ti_samples/v15cmp_sheet.jpg`（4 底模 × 种子 1234）、`tmp/ti_samples/v15cmp2_sheet.jpg`（vanilla/darkphoenix × 种子 42/202）；原图在 `tmp/ti_samples/v15cmp/`、`tmp/ti_samples/v15cmp2/` |
+| Dataset / params | Same as mv4 (24 images, 4 vectors, 150 steps, lr 0.004, batch 3 / grad-step 8, `subject.txt`) |
+| Base model / clip skip | `v1-5-pruned-emaonly.safetensors` (sha256 `6ce0161689…`) / 1 |
+| Duration | 77.5 min (~18.7–30.6 s/it; acceleration was off then and shared the RTX 4070 with the UI, reasons in the "Training acceleration" section; with current default acceleration the same config takes ~8–10 min) |
+| Artifact | `models/embeddings/krystal_jung_v15.pt`: step 150, shape `(4, 768)`, per-vector norm **1.37** |
+| Intermediate checkpoints | `textual_inversion/krystal_jung_v15/2026-12-20/krystal_jung_v15/embeddings/krystal_jung_v15-{25,50,75,100,125,150}.pt` + same-named previews |
+| Comparison validation | Seeds 1234 / 42 / 202, weight 0.7, prompt `a close-up photo of (<name>:0.7), a korean woman, natural light, 35mm photo`, 28 steps Euler a; on four base models vanilla, darkphoenix, anotherRealisticMix3, qchanRealisticMix_v40, v15 is natural realistic in all cases; mv4 under the same conditions is clearly stylized/plastic in all cases and even shows an elderly face on vanilla |
+| Comparison sheets | `tmp/ti_samples/v15cmp_sheet.jpg` (4 base models × seed 1234), `tmp/ti_samples/v15cmp2_sheet.jpg` (vanilla/darkphoenix × seeds 42/202); originals in `tmp/ti_samples/v15cmp/`, `tmp/ti_samples/v15cmp2/` |
 
-经验：
+Lessons:
 
-- 原生 base 不只是“分享用”：在同样数据/步骤/lr 下，它训出的 v15 比 darkphoenix 的 mv4
-  明显更自然，说明高赞 JG 系坚持用 `v1-5-pruned-emaonly` 有实际原因。
-- 以后新人物默认用原生 base；中间 `.pt` 仍要逐份对比（v15 范数 1.37 vs mv4 1.24 都落在
-  1.0–1.4 区间，范数本身不能区分优劣，必须看出图）。
-- 输出文件命名区分底模；如需替换 UI 里正在用的 `mv4`，在扩展/Embedding 面板刷新后选
-  `krystal_jung_v15`，或告诉我改名覆盖。
+- Native base isn't just "for sharing": with the same data/steps/lr, v15 trained on it is clearly more
+  natural than mv4 on darkphoenix, showing top-voted JG-style authors insist on `v1-5-pruned-emaonly` for a
+  real reason.
+- Use native base by default for new people from now on; still compare intermediate `.pt` files one by one
+  (v15 norm 1.37 vs mv4 1.24 both fall in the 1.0–1.4 range; norm alone can't distinguish quality, you must
+  look at generated images).
+- Output filenames distinguish base models; to replace the `mv4` in use in the UI, refresh the
+  Extensions/Embedding panel and select `krystal_jung_v15`, or tell me to rename and overwrite.
 
-经验：
+Lessons:
 
-- `--vectors 4` 是相对单向量基线提升最大的参数，输出 `(4, 768)`（celebrity 存档也有 8 向量版本）。
-- 首轮保持无 captions 的 `subject.txt`：24 张直接精选 jpg 即可，不需要先写 `.txt`。
-- 中间 `.pt` 每 15–25 步存一份，挑身份最像的一步覆盖到 `models/embeddings/<name>.pt`；
-  短配方 140–200 步封顶，不要直接照搬单向量基线的 2400 步。
-- 带 captions 的 15 张变体（`subject_filewords.txt` + shuffle tags + tag drop 0.1）曾试过
-  `krystal_jung_mv4b`，跑到 80/150 步中止，未完成验收，不作为推荐；新人物先按无 captions 的默认配方。
-- `PersonalizedBase` 会把 `gradient_step` 夹到 `min(gradient_step, N // batch_size)`，
-  所以 `--batch-size 3 --gradient-step N//3` 时每个优化步正好 1 个 epoch
-  （15 张时填 15 也只会生效 5；30 张为 10）。N 不是 3 的倍数时用 `--batch-size 1 --gradient-step N`。
+- `--vectors 4` is the parameter with the biggest gain over the single-vector baseline, output `(4, 768)`
+  (the celebrity archive also has 8-vector versions).
+- First round keeps the caption-less `subject.txt`: 24 curated jpgs are enough, no need to write `.txt`
+  first.
+- Save intermediate `.pt` every 15–25 steps, pick the step that looks most like the person and copy it over
+  `models/embeddings/<name>.pt`; short recipes cap at 140–200 steps, don't copy the 2400-step single-vector
+  baseline directly.
+- The 15-image captions variant (`subject_filewords.txt` + shuffle tags + tag drop 0.1) was tried as
+  `krystal_jung_mv4b`, stopped at 80/150 steps, never validated, not recommended; new people start with the
+  caption-less default recipe.
+- `PersonalizedBase` clamps `gradient_step` to `min(gradient_step, N // batch_size)`, so with
+  `--batch-size 3 --gradient-step N//3` each optimizer step is exactly 1 epoch (with 15 images even setting
+  15 only takes effect as 5; 30 images → 10). When N isn't a multiple of 3 use `--batch-size 1 --gradient-step N`.
 
-### 通用流程（新人物的默认走法）
+### General workflow (default path for a new person)
 
 ```bash
-# 1. 建集：先抓 60–100 张候选（已有大集可直接复用）
+# 1. Build dataset: first grab 60–100 candidates (reuse an existing large set if available)
 venv/Scripts/python.exe tools/celebrity_dataset/build_dataset.py "Person Name" \
     --out train/person --queries "..." --count 80
 
-# 2. 身份隔离 + 手工精选：根目录只留 24 张最清晰、角度多样的自然光正脸/半侧脸特写，
-#    其余移到子目录（A1111 训练只读根目录）；N 取 3 的倍数方便 batch 3
+# 2. Identity quarantine + manual curation: keep only the 24 sharpest, multi-angle natural-light
+#    frontal/half-profile closeups in root, move the rest to a subdir (A1111 training reads root only);
+#    pick N as a multiple of 3 for batch 3
 venv/Scripts/python.exe tools/celebrity_dataset/check_identity.py train/person --quarantine
 
-# 3. 训练（以 24 张为例；15 张把 --gradient-step 改成 5）
-#    底模用原生 v1-5-pruned-emaonly（实测比 darkphoenix 更自然）；也可换其他写实底模
-#    训练前先关闭 WebUI：脚本会检测 7860/7861 并最多等 120 秒，超时不启动
-#    加速（xattention + torch.compile UNet）默认已开，无需加参数
+# 3. Train (24 images example; for 15 images change --gradient-step to 5)
+#    Use native v1-5-pruned-emaonly (measured more natural than darkphoenix); other realistic models work too
+#    Close the WebUI first: the script detects 7860/7861 and waits up to 120 s, then aborts
+#    Acceleration (xattention + torch.compile UNet) is on by default, no extra flags needed
 venv/Scripts/python.exe tools/train_embedding.py \
     --name person_name --data train/person --vectors 4 \
     --ckpt models/Stable-diffusion/v1-5-pruned-emaonly.safetensors \
@@ -178,39 +191,40 @@ venv/Scripts/python.exe tools/train_embedding.py \
     --template subject.txt --latent-sampling deterministic \
     --save-every 25 --image-every 25 --log-dir textual_inversion/person_jg
 
-# 4. 取样验收（见下文验收清单）
+# 4. Sample validation (see the validation checklist below)
 venv/Scripts/python.exe tools/train_embedding.py \
     --ckpt models/Stable-diffusion/v1-5-pruned-emaonly.safetensors \
     --sample "a close-up photo of (person_name:0.7), a woman, natural light, 35mm photo" \
     --sample-count 2 --sample-out tmp/ti_samples/check
 ```
 
-### JG 系作者公开设置（配方来源）
+### JG-style public settings (recipe source)
 
-lr `0.004`、Gradient clipping `disabled`、batch size `3`、
-gradient accumulation steps = 数据集张数、512×512、max steps `140–160`；
-template 用带 `[filewords]` 的 `custom_subject_filewords.txt`（仓库对应 `subject_filewords.txt`），
-开启 shuffle tags、tag drop out `0.1`、latent sampling `deterministic`，每 10 步存 `.pt` 和预览。
-成品 shape `(4, 768)`（部分版本 `(8, 768)`），多数作者用 15 张精选特写。
-本机验证的 `krystal_jung_mv4` 用 `subject.txt` 无 captions 同样成立；`.txt` 标签 +
-`--shuffle-tags --tag-drop-out 0.1` 属于可选增强，每张图都有非身份属性描述时再用。
+lr `0.004`, gradient clipping `disabled`, batch size `3`, gradient accumulation steps = number of dataset
+images, 512×512, max steps `140–160`; template uses `custom_subject_filewords.txt` with `[filewords]`
+(corresponding to `subject_filewords.txt` in this repo), with shuffle tags on, tag drop out `0.1`, latent
+sampling `deterministic`, saving `.pt` and previews every 10 steps. Output shape `(4, 768)` (some `(8, 768)`),
+most authors use 15 curated closeups. The locally validated `krystal_jung_mv4` works equally well with
+`subject.txt` and no captions; `.txt` tags + `--shuffle-tags --tag-drop-out 0.1` is an optional enhancement,
+use it only when every image has a non-identity description.
 
-## 其它高评价的训练方式 / 参数（按建议尝试顺序）
+## Other high-rated training methods / parameters (in recommended order to try)
 
-1. **原生 `v1-5-pruned-emaonly` 底模（官方 base 已就位）**：celebrity 高赞文件（如 `emwats0n`）
-   多数在官方 SD1.5 base 上训练，跨底模泛化最好。本机已下载到
-   `models/Stable-diffusion/v1-5-pruned-emaonly.safetensors`（SHA-256 见上），
-   同一命令只换 `--ckpt models/Stable-diffusion/v1-5-pruned-emaonly.safetensors` 即可对比。
-   实测它与 `darkphoenixRealisticV10` 的 CLIP text encoder 余弦 1.00000、相对 L2 差 0.25%，
-   本地自用差距极小；要做可分享/跨未知模型版本时用它重训。
-2. **8 向量 / 30–40 张图**：celebrity 存档 80 个 SD1.5 `.pt` 里 2–10 向量为主（最高 50），
-   成品也有 `(8, 768)` 的版本。图更多时 `--vectors 8`、`--gradient-step N//3`、
-   步数 180–250；或前 150 步常数后衰减：`--lr "0.004:150, 0.001:100"`。
-3. **长训经典配方（高赞，但耗时是短训的数倍）**：2–10 向量、15–40 张图、1000–8000 步、
-   `lr 0.002–0.005`。celebrity 高赞样本：`koh_amberheard`（589 赞，8000 步，10 向量）、
-   `eliol69`（503 赞，2999 步，12 向量）、`emmastone`（369 赞，7499 步，2 向量）、
-   `evagreen`（4180 步 @ 0.005，40 张）。或 `scarjo_subject` 公开设置：14 张、3 向量、
-   batch 1、GA 4、梯度裁剪 norm 0.1、分段 lr：
+1. **Native `v1-5-pruned-emaonly` base (official base in place)**: most top-voted celebrity files (e.g.
+   `emwats0n`) are trained on official SD1.5 base and generalize best across base models. Already downloaded
+   locally to `models/Stable-diffusion/v1-5-pruned-emaonly.safetensors` (SHA-256 above); just swap
+   `--ckpt models/Stable-diffusion/v1-5-pruned-emaonly.safetensors` in the same command to compare.
+   Measured: its CLIP text encoder vs `darkphoenixRealisticV10` has cosine 1.00000 and relative L2 difference
+   0.25%, so locally the gap is tiny; use it to retrain when the file is to be shared or used across unknown
+   model versions.
+2. **8 vectors / 30–40 images**: in the celebrity archive 80 SD1.5 `.pt` files are mostly 2–10 vectors (max 50),
+   and there are `(8, 768)` outputs. With more images use `--vectors 8`, `--gradient-step N//3`, 180–250 steps;
+   or constant then decay: `--lr "0.004:150, 0.001:100"`.
+3. **Classic long-training recipe (high votes, but takes several times longer than short training)**: 2–10
+   vectors, 15–40 images, 1000–8000 steps, `lr 0.002–0.005`. Top-voted celebrity samples: `koh_amberheard`
+   (589 votes, 8000 steps, 10 vectors), `eliol69` (503 votes, 2999 steps, 12 vectors), `emmastone` (369 votes,
+   7499 steps, 2 vectors), `evagreen` (4180 steps @ 0.005, 40 images). Or `scarjo_subject` public settings:
+   14 images, 3 vectors, batch 1, GA 4, gradient clip norm 0.1, staged lr:
 
 ```bash
 venv/Scripts/python.exe tools/train_embedding.py \
@@ -223,205 +237,228 @@ venv/Scripts/python.exe tools/train_embedding.py \
     --log-dir textual_inversion/person_long
 ```
 
-长训单向量范数会到 5–12，短配方效果不够时再上。
+Long training reaches per-vector norm 5–12; use it when the short recipe isn't good enough.
 
-4. **逐图 captions（风格锁死/过拟合时用）**：每图配同名 `.txt`，只写非身份属性
-   （发型、服装、场景、光线、角度，不写人名），改用
-   `--template subject_filewords.txt --shuffle-tags --tag-drop-out 0.1` 复刻 JG 模板。
-   本次先跑通无 captions 的默认配方；有明确风格绑定迹象时再加 captions 做对照。
-5. **LoRA / 其它网络（身份上限更高，但不再是 embedding）**：Textual Inversion 只训练 CLIP
-   文本端，身份细节有上限；同一批数据改做 LoRA（rank 8–32、约 1000–2000 步、lr 1e-4）
-   通常更像本人，代价是需按底模加载、文件更大。embedding 场景先把上面 1–4 试完。
-6. **数据侧收益往往大于调参**：从大集按清晰度/人脸占比/相似度初筛后人工复选，排除重滤镜、
-   浓妆棚拍、遮挡和重复图；保留自然光、多角度、不同表情，训练集 24 张左右就够。
+4. **Per-image captions (for style locking/overfitting)**: give each image a same-named `.txt` containing only
+   non-identity attributes (hairstyle, clothing, scene, lighting, angle; no person name), and use
+   `--template subject_filewords.txt --shuffle-tags --tag-drop-out 0.1` to replicate the JG template.
+   This time get the caption-less default recipe working first; add captions for comparison when there's a
+   clear sign of style binding.
+5. **LoRA / other networks (higher identity ceiling, but no longer an embedding)**: Textual Inversion only
+   trains the CLIP text side, so identity detail has a ceiling; doing LoRA on the same data (rank 8–32, about
+   1000–2000 steps, lr 1e-4) usually looks more like the person, at the cost of base-model-specific loading
+   and larger files. For embedding use cases try routes 1–4 above first.
+6. **Data-side gains usually beat tuning**: pre-filter a large set by sharpness/face ratio/similarity, then
+   manually re-pick, excluding heavy filters, heavy-makeup studio shots, occlusion and duplicates; keep
+   natural light, multiple angles, different expressions; ~24 images is enough for the training set.
 
-## 基线流程：krystal_jung（292 张、单向量、2400 步）
+## Baseline workflow: krystal_jung (292 images, single vector, 2400 steps)
 
 ```bash
-# 1. 建集（已有数据集可跳过，续跑会补图）
+# 1. Build dataset (skip if it exists; resume tops up)
 venv/Scripts/python.exe tools/celebrity_dataset/build_dataset.py "krystal jung" \
     --out train/krystal_jung --queries "크리스탈 정,정수정" --count 300
 
-# 2. 身份隔离（A1111 只读数据集根目录的图，_review/ 子目录会被忽略）
+# 2. Identity quarantine (A1111 reads only the dataset root, _review/ subdir is ignored)
 venv/Scripts/python.exe tools/celebrity_dataset/check_identity.py train/krystal_jung --quarantine
 
-# 3. 训练（后台跑，约 3 it/s）
+# 3. Train (background, ~3 it/s)
 venv/Scripts/python.exe tools/train_embedding.py \
     --name krystal_jung --data train/krystal_jung \
     --ckpt E:/SDDownloads/darkphoenixRealisticV10.safetensors \
     --steps 2400 --lr 0.002 --image-every 400 --save-every 400 \
     --log-dir textual_inversion/run4 > tmp/train_ti.log 2>&1
 
-# 4. 取样验收（另一个进程，约 20 秒）
+# 4. Sample validation (another process, ~20 s)
 venv/Scripts/python.exe tools/train_embedding.py \
     --ckpt E:/SDDownloads/darkphoenixRealisticV10.safetensors \
     --sample "a close-up photo of (krystal_jung:0.5), a korean woman, natural skin texture, natural light, 35mm photo" \
     --sample-count 2 --sample-out tmp/ti_samples/check
 ```
 
-### krystal_jung 基线参数（已验证可用）
+### krystal_jung baseline parameters (verified working)
 
-| 参数 | 值 | 说明 |
+| Parameter | Value | Notes |
 | --- | --- | --- |
-| clip_skip | 1（脚本默认） | 必须与 celebrity 批一致；skip=2 训练会崩 |
-| vectors | 1 | 292 张图配单向量；celebrity 风格改用 4–8 |
-| steps | 2400（292 张 ≈ 8 epoch） | 6000 步会过拟合 |
-| lr | 0.002 | 0.005 步子太大，向量范数 4.41 就变形 |
-| batch / gradient_step | 1 / 1 | 和 UI 默认一致 |
-| 分辨率 | 512×512，varsize 关 | 数据集本来就裁成 512 方块 |
-| template | `subject.txt` | 数据集无 `.txt` 字幕，文件名即 placeholder |
-| latent_sampling | `once` | 290 张预编码约 1 分钟，之后每步只前向+反向 |
-| save / image every | 400 / 400 | 每 400 步存中间 `.pt` 和一张预览图 |
-| clip_grad | disabled | 和 UI 默认一致 |
+| clip_skip | 1 (script default) | Must match the celebrity batch; training with skip=2 crashes |
+| vectors | 1 | 292 images with single vector; use 4–8 for celebrity style |
+| steps | 2400 (292 images ≈ 8 epochs) | 6000 steps overfits |
+| lr | 0.002 | 0.005 steps too big, vector norm 4.41 already distorts |
+| batch / gradient_step | 1 / 1 | Matches UI default |
+| Resolution | 512×512, varsize off | Dataset is already cropped to 512 squares |
+| template | `subject.txt` | No `.txt` captions in dataset, filename is the placeholder |
+| latent_sampling | `once` | Pre-encoding 290 images takes ~1 min, after that each step is just forward+backward |
+| save / image every | 400 / 400 | Saves intermediate `.pt` and one preview every 400 steps |
+| clip_grad | disabled | Matches UI default |
 
-耗时参考（RTX 4070，**与浏览器里的 webui 同时占卡**）：约 2.9–3.0 it/s，2400 步 = 16 分钟。
-独占 GPU 大约 3.5–4 it/s。预览图每张约 3 秒（20 步 Euler a）。
+Duration reference (RTX 4070, **sharing the GPU with webui in the browser**): ~2.9–3.0 it/s, 2400 steps =
+16 min. Exclusive GPU ~3.5–4 it/s. Each preview image takes ~3 s (20 steps Euler a).
 
-## 最重要：CLIP skip 必须和基础向量所在空间对齐
+## Most important: CLIP skip must align with the space of the base vector
 
-- `config.json` 的 `CLIP_stop_at_last_layers` 当前是 **2**，而 celebrity 那批 `.pt`
-  （`sd_checkpoint_name` 为 `v1-5-pruned*`）是在 **clip skip=1** 下训练的。skip=2 训练时，
-  向量范数只涨到 ~2.4，采样和训练预览都会崩成乱码色块。
-- `tools/train_embedding.py` 现在有 `--clip-skip`，**默认 1**，在 `initialize()` 之后覆盖
-  `shared.opts.CLIP_stop_at_last_layers`，不受 `config.json` 影响。训练和 `--sample` 都生效。
-- 如果要用在用户 UI（skip=2）里，用 skip=1 训出来的 embedding 在 UI 里会略弱；
-  让 UI 也能用就训练时 `--clip-skip 2` 但范数上不去、不稳定。**推荐统一 skip=1**，
-  或在 UI Settings 里把 CLIP stop at last layers 改成 1。`--sample` 能出正常脸只说明
-  采样端 skip 与训练端一致。
-- 判断是否“训练崩了”：先确认训练和采样两端 skip 一致，再载入 `.pt` 看**单向量范数**
-  （`vec.norm() / sqrt(vec.shape[0])`）。长训单向量常在 4–12，但 celebrity 高赞 JG 短训
-  只有 1.0–1.4，范数低不等于失败；最终以 `--sample` 出图为准。
+- `config.json`'s `CLIP_stop_at_last_layers` is currently **2**, while the celebrity `.pt` batch
+  (`sd_checkpoint_name` is `v1-5-pruned*`) was trained under **clip skip=1**. Training with skip=2, the
+  vector norm only grows to ~2.4, and sampling/preview collapses into garbled color blocks.
+- `tools/train_embedding.py` now has `--clip-skip`, **default 1**, overriding
+  `shared.opts.CLIP_stop_at_last_layers` after `initialize()`, independent of `config.json`. Applies to both
+  training and `--sample`.
+- To use it in the user's UI (skip=2), embeddings trained with skip=1 are a bit weaker in the UI; training
+  with `--clip-skip 2` to make the UI work means the norm won't grow and is unstable. **Uniformly use
+  skip=1**, or change CLIP stop at last layers to 1 in UI Settings. `--sample` producing a normal face only
+  proves the sampling-side skip matches training.
+- To decide whether "training crashed": first confirm both sides use the same skip, then load the `.pt` and
+  look at the **per-vector norm** (`vec.norm() / sqrt(vec.shape[0])`). Long training is often 4–12, but
+  top-voted celebrity JG short training is only 1.0–1.4, low norm isn't failure; final judgement is
+  `--sample` output.
 
-## 底模必须选写实 SD1.5
+## Base model must be realistic SD1.5
 
-- 仓库 `config.json` 默认的 `asian/dksAnimeMergeV10` 是动漫融合模型（融合来源含 `animerge_v25`）。
-  用它训真人 TI，身份学不出来，预览是花屏 / 像素化人脸。**训练前先 `--ckpt` 换写实底模。**
-- `E:\SDDownloads` 里的 2.1–2.5 GB 文件已逐个核对 `safetensors` header，都是 SD1.5，可直接用于 TI：
-  `darkphoenixRealisticV10`（krystal 最终选用）、`anotherRealisticMix3`、`qchanRealisticMix_v40`、
-  `dogemix_v20`、`dreamPhotoFluxAll`、`bravoForesight_mk2`。
-- celebrity 批是在原生 `v1-5-pruned-emaonly` / `v1-5-pruned` 上训的，因此能跨写实模型通用。
-  本机已下载官方 `models/Stable-diffusion/v1-5-pruned-emaonly.safetensors`（4.0 GiB fp32，
-  SHA-256 `6ce0161689b3853acaa03779ec93eafe75a02f4ced659bee03f50797806fa2fa`，safetensors
-  校验 key 1145 个），**现在作为默认训练底模**。
-- 原生 base 与本地写实模型的 CLIP text encoder 实测几乎同源：对 `darkphoenixRealisticV10`、
-  `anotherRealisticMix3`、`qchanRealisticMix_v40` 余弦均为 1.00000、相对 L2 差仅 0.24%–0.29%；
-  本地写实模型两两之间余弦也 ≈1.0000（相对 L2 差 0.2%–1.0%）。
-  **但训练结果差异可以很大**：同数据同参数下，vanilla 训出的 `krystal_jung_v15` 在 4 个底模、
-  3 个种子下全部自然写实，darkphoenix 训出的 `krystal_jung_mv4` 同条件全部风格化/塑料感
-  （见上文 v15 对比验收）。所以新人物统一用原生 base，不要只因 text encoder 像就混用融合底模。
-- 早期在 `darkphoenixRealisticV10` 上训的 `krystal_jung`（单向量）和 `krystal_jung_mv4`
-  （4 向量）都保留；mv4 在 UI 中仍可用，但新训练优先 `krystal_jung_v15`。
-- 调用 `--ckpt models/Stable-diffusion/v1-5-pruned-emaonly.safetensors` 即可，无需其它改动。
-- 同一套 `--sample` 提示词 + 种子，换底模就能横向对比，先看基线再开训。
-- 验收时把同一个 embedding 放到两个底模上各出一张图，避免“只是底模不对”的误判。
+- The repo `config.json` default `asian/dksAnimeMergeV10` is an anime merge model (merges include
+  `animerge_v25`). Training a real-person TI on it can't learn the identity, previews are garbled/pixelated
+  faces. **Switch to a realistic base with `--ckpt` before training.**
+- The 2.1–2.5 GB files in `E:\SDDownloads` were individually checked via safetensors header, all SD1.5, usable
+  for TI directly: `darkphoenixRealisticV10` (final pick for krystal), `anotherRealisticMix3`,
+  `qchanRealisticMix_v40`, `dogemix_v20`, `dreamPhotoFluxAll`, `bravoForesight_mk2`.
+- The celebrity batch was trained on native `v1-5-pruned-emaonly` / `v1-5-pruned`, which is why it transfers
+  across realistic models. The official `models/Stable-diffusion/v1-5-pruned-emaonly.safetensors` is downloaded
+  locally (4.0 GiB fp32, SHA-256 `6ce0161689b3853acaa03779ec93eafe75a02f4ced659bee03f50797806fa2fa`,
+  1145 safetensors header keys), **now the default training base**.
+- Native base vs local realistic models' CLIP text encoder measured nearly identical: against
+  `darkphoenixRealisticV10`, `anotherRealisticMix3`, `qchanRealisticMix_v40` cosine all 1.00000, relative L2
+  difference only 0.24%–0.29%; local realistic models pairwise cosine also ≈1.0000 (relative L2 0.2%–1.0%).
+  **But training results can differ a lot**: same data and parameters, vanilla-trained `krystal_jung_v15` is
+  natural realistic on 4 base models and 3 seeds, darkphoenix-trained `krystal_jung_mv4` is stylized/plastic
+  under the same conditions (see the v15 comparison validation above). So use native base uniformly for new
+  people; don't switch to merge models just because the text encoders look close.
+- Earlier `krystal_jung` (single vector) and `krystal_jung_mv4` (4 vectors) trained on
+  `darkphoenixRealisticV10` are both kept; mv4 is still usable in the UI, but prefer `krystal_jung_v15` for new
+  training.
+- Just pass `--ckpt models/Stable-diffusion/v1-5-pruned-emaonly.safetensors`, no other changes needed.
+- The same `--sample` prompt + seed, swapping base models, gives horizontal comparisons; check the baseline
+  before starting training.
+- During validation, put the same embedding on two base models for one image each, to avoid misjudging "it's
+  just the wrong base model".
 
-## 训练加速与 UI 占用检查（默认开启）
+## Training acceleration and UI occupancy check (on by default)
 
-`tools/train_embedding.py` 默认开启全部训练加速，训练命令与上文完全一致，无需额外参数。
+`tools/train_embedding.py` turns on all training acceleration by default; training commands are exactly the
+same as above, no extra flags.
 
-### 2026-12-20 基准实测
+### 2026-12-20 benchmark
 
-条件：RTX 4070 12 GB 空闲（UI 未占模型），`train/krystal_jung_mv4` 24 张、4 向量、
-batch 3、gradient-step 8、lr 0.004、原生 `v1-5-pruned-emaonly`。
+Conditions: RTX 4070 12 GB idle (UI not holding a model), `train/krystal_jung_mv4` 24 images, 4 vectors,
+batch 3, gradient-step 8, lr 0.004, native `v1-5-pruned-emaonly`.
 
-| 配置 | 实测 | 150 步预估 |
+| Config | Measured | 150-step estimate |
 | --- | --- | --- |
-| 基线：未开注意力优化（`training_xattention_optimizations=False` → `undo_optimizations()`，且无 `--xformers`） | 4 步 45.7 s，**11.42 s/step** | 约 29 分钟 |
-| `--xformers --opt-sdp-attention --opt-channelslast` + `training_xattention_optimizations=True` | 4 步 13.7 s，**3.42 s/step**（约 3.3×） | 约 8–9 分钟 |
-| 再加 `--compile-unet`（当前默认） | 冷缓存首次编译 193 s，之后约 **2 s/step**（热缓存首次约 30 s）；显存约 6.5 GB | 约 8–9 分钟总时长 |
+| Baseline: no attention optimization (`training_xattention_optimizations=False` → `undo_optimizations()`, and no `--xformers`) | 4 steps 45.7 s, **11.42 s/step** | ~29 min |
+| `--xformers --opt-sdp-attention --opt-channelslast` + `training_xattention_optimizations=True` | 4 steps 13.7 s, **3.42 s/step** (~3.3×) | ~8–9 min |
+| Plus `--compile-unet` (current default) | cold-cache first compile 193 s, then ~**2 s/step** (warm cache first ~30 s); VRAM ~6.5 GB | ~8–9 min total |
 
-- 之前 mv4（47.8 分钟）/ v15（77.5 分钟）慢的原因：
-  - `shared.opts.training_xattention_optimizations` 默认 False，`textual_inversion.train()` 会调 `undo_optimizations()`；
-  - 独立脚本启动时没有传 `--xformers`，`modules/import_hook.py` 会把 `sys.modules["xformers"]` 置 None；
-  - 与运行中的 WebUI 共用 GPU（当时显存 11.6/12.3 GiB、利用率 100%）。
-  现在三项都已处理：脚本默认传 `--xformers --opt-sdp-attention --opt-channelslast --compile-unet`，
-  并在 `initialize()` 后强制 `training_xattention_optimizations=True`。
-- 启动日志会打印 `training accelerations: xattention=True compile_unet=True` 与
-  `attention optimizer: xformers`；出现这两行说明加速生效。
-- 兼容性排查时可关：`--no-xattention`（关注意力优化）、`--no-compile-unet`（关 torch.compile）。
+- Why mv4 (47.8 min) / v15 (77.5 min) were slow before:
+  - `shared.opts.training_xattention_optimizations` defaults to False, so `textual_inversion.train()` calls `undo_optimizations()`;
+  - the standalone script wasn't passing `--xformers`, and `modules/import_hook.py` sets `sys.modules["xformers"]` to None;
+  - shared GPU with the running WebUI (VRAM 11.6/12.3 GiB, utilization 100% at the time).
+  All three are now handled: the script passes `--xformers --opt-sdp-attention --opt-channelslast --compile-unet`
+  by default and forces `training_xattention_optimizations=True` after `initialize()`.
+- The startup log prints `training accelerations: xattention=True compile_unet=True` and
+  `attention optimizer: xformers`; those two lines mean acceleration is active.
+- For compatibility troubleshooting can be turned off: `--no-xattention` (attention optimizations),
+  `--no-compile-unet` (torch.compile).
 
-### 训练前关 WebUI（默认检查）
+### Close WebUI before training (default check)
 
-脚本在加载模型前检查 `127.0.0.1:7860` / `127.0.0.1:7861` 是否有 WebUI 在监听：
+Before loading the model the script checks whether 127.0.0.1:7860 / 127.0.0.1:7861 have a WebUI listening:
 
-- 检测到 UI：打印 WARNING，等待最多 `--ui-wait` 秒（默认 120）让用户关闭；
-  超时则不启动训练，退出码 2。
-- `--allow-running-ui`：忽略检查继续训练（与 UI 共用 GPU，会明显变慢）。
-- `--ui-wait 0`：检测到 UI 直接退出，不等待。
-- `--sample` 取样模式不检查（只出图，不长时间占卡）。
+- UI detected: prints WARNING, waits up to `--ui-wait` seconds (default 120) for the user to close it;
+  on timeout doesn't start training, exit code 2.
+- `--allow-running-ui`: ignore the check and keep training (shares GPU with UI, notably slower).
+- `--ui-wait 0`: exit immediately when UI is detected, no waiting.
+- `--sample` mode doesn't check (only renders images, doesn't hold the GPU long).
 
-## 提示词怎么用这个 embedding
+## How to use this embedding in prompts
 
-- 单向量（krystal 基线）权重 **0.5–0.7** 最自然：`(krystal_jung:0.5)` 出写实照片；`0.7` 仍自然但五官更像；
-  裸写 `krystal_jung`（权重 1.0）会出现面具感 / 浓妆 / 塑料脸，**不代表训练失败**。
-- 多向量（celebrity 风格）先从 `0.5–0.8` 试，再对比 `1.0`；权重作用于全部向量，容易过强。
-- 每个中间 `.pt` 都保留在 `<log-dir>/<日期>/<name>/embeddings/`，挑最好的一步复制到
-  `models/embeddings/<name>.pt` 再 `--sample` 即可，不用重训。
+- Single vector (krystal baseline): weight **0.5–0.7** is most natural: `(krystal_jung:0.5)` gives realistic
+  photos; `0.7` still natural but features closer; bare `krystal_jung` (weight 1.0) looks mask-like / heavy
+  makeup / plastic face, **which doesn't mean training failed**.
+- Multi-vector (celebrity style): start at `0.5–0.8`, then compare `1.0`; the weight applies to all vectors,
+  easily too strong.
+- Every intermediate `.pt` is kept in `<log-dir>/<date>/<name>/embeddings/`; pick the best step, copy it to
+  `models/embeddings/<name>.pt` and `--sample`, no retraining needed.
 
-## 踩过的坑（都已修复，改代码时别回退）
+## Pitfalls (all fixed; don't regress when editing code)
 
-1. **torch 2.7 保存格式**：`torch.save` 写出的 zip 里多了 `.format_version`、`.storage_alignment`，
-   `modules/safe.py` 的 `allowed_zip_names_re` 没放行，导致**所有** embedding 加载被安全校验拒绝
-   （`Unable to load Textual inversion embedding due to data issue`，随后训练 `KeyError`）。
-   白名单已补这两个条目。`--disable-safe-unpickle` 启动的 UI 不走这条校验。
-2. **跨盘 checkpoint**：`--ckpt E:/...` 时 `modules/util.py` 的 `st()` 调 `os.path.relpath(file, "models")`
-   抛 `ValueError`（Windows 不同盘符无法求相对路径），模型加载直接失败。已加 `except ValueError` 回退。
-3. **同进程热启动**：`train_embedding` 从 `embedding_db.word_embeddings[name]` 取向量，
-   如果同名 `.pt` 在进程内已加载，`create_embedding` 写的新文件不会进入内存，训练会从旧 `step` 继续。
-   `tools/train_embedding.py` 已改为 `load_textual_inversion_embeddings(force_reload=True)`，
-   新进程从 0 开始。手动改脚本时保持 `force_reload=True`。
-4. **预览图不代表效果**：训练器自带的 20 步预览图受随机种子、底模、权重影响，经常是花屏或拼贴。
-   判断文件是否可用只用 `--sample`（28 步、固定种子）。
-5. **UI 为什么用不了**：本机 7860 是用户的 Gradio UI，**没有启 `--api`**，`/sdapi/*` 全部 404。
-   不要试图通过 HTTP 接口训练，也不要重启用户 UI；直接走 `tools/train_embedding.py`。
-6. **GPU 争抢**：用户 UI 常驻占用约 5 GB，训练再占约 5–6 GB，4070 12 GB 能同时跑但明显变慢。
-   脚本现在默认检测 7860/7861 并等待 UI 关闭；确实要共用时加 `--allow-running-ui`，
-   并先用 `nvidia-smi` 确认剩余显存（不足 2 GB 会 OOM）。
-7. **数据集里不能被训练器读到的文件**：`PersonalizedBase` 用 `os.listdir(data_root)` 枚举，
-   子目录（`_review/`）被当成坏图静默跳过；`sources.csv` 也跳过。所以隔离过的图留在子目录里即可。
-8. **短配方的 steps 不等于图像通过数**：有效 GA 会被夹到 `min(gradient_step, N // batch_size)`；
-   用 `batch 3 + gradient-step N//3` 时 1 step = 1 epoch。照搬 krystal 的 2400 步到 15 张小集
-   等于几千个 epoch，必过拟合（除非这就是想要的人脸查表效果）。
-9. **训练加速别回退**：`training_xattention_optimizations` 在 A1111 默认 False，
-   且独立进程不传 `--xformers` 会被 `import_hook.py` 屏蔽；任一缺失都会从 3.4 s/step 退化到 11.4 s/step。
-   `tools/train_embedding.py` 已默认开启并覆盖，改脚本时保留默认 `--xattention` 与 `--compile-unet`。
+1. **torch 2.7 save format**: `torch.save` writes extra `.format_version` and `.storage_alignment` into the
+   zip, which `modules/safe.py`'s `allowed_zip_names_re` didn't allow, so **all** embedding loads were
+   rejected by the safety check (`Unable to load Textual inversion embedding due to data issue`, then training
+   `KeyError`). Both entries were added to the allowlist. A UI started with `--disable-safe-unpickle` doesn't
+   go through this check.
+2. **Cross-drive checkpoint**: with `--ckpt E:/...`, `modules/util.py`'s `st()` calls
+   `os.path.relpath(file, "models")` which raises `ValueError` (Windows can't compute relative paths across
+   drives), so model loading fails outright. Added `except ValueError` fallback.
+3. **Same-process warm start**: `train_embedding` gets the vector from `embedding_db.word_embeddings[name]`;
+   if a same-named `.pt` is already loaded in the process, the new file written by `create_embedding` doesn't
+   enter memory and training continues from the old `step`. `tools/train_embedding.py` now uses
+   `load_textual_inversion_embeddings(force_reload=True)`, so a new process starts from 0. Keep
+   `force_reload=True` when editing the script manually.
+4. **Preview images don't represent results**: the trainer's built-in 20-step previews are affected by random
+   seed, base model, and weight, and are often garbled or collaged. To judge whether a file is usable use only
+   `--sample` (28 steps, fixed seed).
+5. **Why the UI can't be used**: local 7860 is the user's Gradio UI and **doesn't enable `--api`**, `/sdapi/*`
+   all 404. Don't try to train via HTTP API, don't restart the user's UI; use `tools/train_embedding.py`
+   directly.
+6. **GPU contention**: the user's UI permanently holds ~5 GB, training takes ~5–6 GB more; the 4070 12 GB can
+   run both but is clearly slower. The script now checks 7860/7861 by default and waits for the UI to close;
+   to really share the GPU add `--allow-running-ui` and first check free VRAM with `nvidia-smi` (under 2 GB
+   free will OOM).
+7. **Files the trainer must not see in the dataset**: `PersonalizedBase` enumerates with `os.listdir(data_root)`,
+   subdirectories (`_review/`) are silently skipped as bad images; `sources.csv` is skipped too. So quarantined
+   images can stay in the subdir.
+8. **Short-recipe steps aren't image passes**: effective GA is clamped to `min(gradient_step, N // batch_size)`;
+   with `batch 3 + gradient-step N//3` 1 step = 1 epoch. Copying krystal's 2400 steps onto a 15-image set equals
+   thousands of epochs, guaranteed overfit (unless that face lookup-table effect is what you want).
+9. **Don't regress training acceleration**: `training_xattention_optimizations` defaults to False in A1111, and
+   a standalone process not passing `--xformers` is blocked by `import_hook.py`; missing either degrades from
+   3.4 s/step to 11.4 s/step. `tools/train_embedding.py` now enables and overrides by default; keep the default
+   `--xattention` and `--compile-unet` when editing the script.
 
-## 验收清单
+## Validation checklist
 
 ```python
-# step / 形状 / 底模 / 单向量范数
+# step / shape / base model / per-vector norm
 venv/Scripts/python.exe -c "import math, torch; d=torch.load('models/embeddings/person_name.pt', map_location='cpu', weights_only=False); v=next(iter(d['string_to_param'].values())); print(d['step'], tuple(v.shape), d['sd_checkpoint_name'], round(float(v.float().norm())/math.sqrt(v.shape[0]), 2))"
 ```
 
-- `step` 等于目标步数，shape `(N, 768)`（SD1.5，N 为 `--vectors`），checkpoint 是底模名。
-- 单向量范数参考：短配方约 1–3，长训 4–12；不要只凭范数判定成败。
-- `--sample` 的输出里脸是写实照片质感，能看出本人特征；固定种子、两个底模、多个权重各看一张。
-- 训练日志尾部有 `finished: step=... elapsed=...` 和 `result: ...`，没有 `Error training embedding`。
+- `step` equals the target steps, shape `(N, 768)` (SD1.5, N is `--vectors`), checkpoint is the base model name.
+- Per-vector norm reference: short recipe ~1–3, long training 4–12; don't judge success/failure by norm alone.
+- `--sample` output has realistic photo-quality faces and recognizable features; look at one each for fixed
+  seed, two base models, multiple weights.
+- The training log tail has `finished: step=... elapsed=...` and `result: ...`, no `Error training embedding`.
 
-## 脚本参考
+## Script reference
 
-`tools/train_embedding.py` 复用 `modules.textual_inversion.train_embedding`，只做几件事：
-启动 webui 模块（`initialize.imports` → `initialize.check_versions` → `initialize.initialize`，
-带 `--skip-load-model-at-start`）、检测并等待 WebUI 关闭、设置训练加速、显式触发
-`shared.sd_model` 同步加载、调用训练或取样。
+`tools/train_embedding.py` reuses `modules.textual_inversion.train_embedding` and only does a few things:
+boot the webui modules (`initialize.imports` → `initialize.check_versions` → `initialize.initialize`, with
+`--skip-load-model-at-start`), detect and wait for WebUI to close, set up training acceleration, explicitly
+trigger synchronous loading of `shared.sd_model`, call training or sampling.
 
-- `--xattention` / `--no-xattention`：默认开，传 `--xformers --opt-sdp-attention --opt-channelslast`
-  并强制 `training_xattention_optimizations=True`。
-- `--compile-unet` / `--no-compile-unet`：默认开，用 torch.compile 编译 UNet（首次约 30–193 秒）。
-- `--allow-running-ui` / `--ui-wait N`：WebUI 在 7860/7861 运行时允许强行训练 / 调整等待秒数（默认 120）。
+- `--xattention` / `--no-xattention`: default on, passes `--xformers --opt-sdp-attention --opt-channelslast`
+  and forces `training_xattention_optimizations=True`.
+- `--compile-unet` / `--no-compile-unet`: default on, compiles the UNet with torch.compile (first time ~30–193 s).
+- `--allow-running-ui` / `--ui-wait N`: allow training anyway when a WebUI is on 7860/7861 / adjust wait seconds (default 120).
 
-- `--clip-skip`：默认 1，覆盖 `config.json` 的 `CLIP_stop_at_last_layers`。
-- `--ckpt`：任意路径的 SD1.5 checkpoint，跨盘可用；不传则读 `config.json` 的当前模型。
-- `--name` / `--data`：embedding 名（写 `models/embeddings/<name>.pt`）与数据集目录。
-- `--vectors`：每 token 向量数（默认 1）；celebrity 风格短训用 4（或 8）。
-- `--batch-size` / `--gradient-step`：有效 GA 夹到 `min(gradient-step, N // batch-size)`；
-  短配方 `batch 3 + gradient-step N//3` 时 1 step = 1 epoch。
-- `--steps` / `--lr`：`--lr` 支持分段写法 `"0.005:100, 0.0005:1000, 0.0001"`（见 `learn_schedule.py`）。
-- `--template`：`subject.txt` 或 `subject_filewords.txt`（后者需要图片同名 `.txt` 标签）。
-- `--latent-sampling`：`once`（默认，预编码一次）/ `deterministic`（JG 配方）。
-- `--shuffle-tags` / `--tag-drop-out`：配合 `.txt` 标签使用，JG 配方 dropout 0.1。
-- `--clip-grad-mode` / `--clip-grad-value`：长训配方可用 `norm 0.1`。
-- `--image-every` / `--save-every`：存预览图和中间 `.pt` 的间隔；`--image-every 0` 关闭预览。
-- `--sample "...":` 只出图不训练，配 `--sample-count`、`--sample-seed`、`--sample-out`。
-- 训练中途想停：Ctrl+C 或停后台任务，已保存的中间 `.pt` 不受影响；
-  最终文件只在训练正常结束时覆盖 `models/embeddings/<name>.pt`。
+- `--clip-skip`: default 1, overrides `config.json`'s `CLIP_stop_at_last_layers`.
+- `--ckpt`: SD1.5 checkpoint at any path, works across drives; if omitted reads the current model from `config.json`.
+- `--name` / `--data`: embedding name (writes `models/embeddings/<name>.pt`) and dataset directory.
+- `--vectors`: vectors per token (default 1); celebrity-style short training uses 4 (or 8).
+- `--batch-size` / `--gradient-step`: effective GA clamped to `min(gradient-step, N // batch-size)`;
+  short recipe `batch 3 + gradient-step N//3` gives 1 step = 1 epoch.
+- `--steps` / `--lr`: `--lr` supports staged syntax `"0.005:100, 0.0005:1000, 0.0001"` (see `learn_schedule.py`).
+- `--template`: `subject.txt` or `subject_filewords.txt` (the latter needs same-named `.txt` labels per image).
+- `--latent-sampling`: `once` (default, pre-encode once) / `deterministic` (JG recipe).
+- `--shuffle-tags` / `--tag-drop-out`: used with `.txt` labels, JG recipe dropout 0.1.
+- `--clip-grad-mode` / `--clip-grad-value`: long-training recipe can use `norm 0.1`.
+- `--image-every` / `--save-every`: intervals for previews and intermediate `.pt`; `--image-every 0` disables previews.
+- `--sample "...":` render only, no training; pair with `--sample-count`, `--sample-seed`, `--sample-out`.
+- To stop training midway: Ctrl+C or stop the background task; already saved intermediate `.pt` are unaffected;
+  the final file only overwrites `models/embeddings/<name>.pt` on normal completion.

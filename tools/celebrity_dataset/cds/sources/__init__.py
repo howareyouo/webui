@@ -14,13 +14,14 @@ from .daum import collect_daum
 from .img360 import collect_360
 from .indonesia import collect_idntimes, collect_popbela
 from .naver import collect_naver
+from .theplace import collect_theplace
 from .vnexpress import collect_vnexpress
 from .wikimedia import collect_wikimedia
 from .yahoojp import collect_yahoo_jp
 from .yandex import collect_yandex
 
 AGGREGATORS = ["naver", "daum", "yahoojp", "vnexpress", "popbela", "idntimes",
-               "wikimedia", "yandex", "360", "bing"]
+               "wikimedia", "yandex", "theplace", "360", "bing"]
 ALL_SOURCES = AGGREGATORS + ["getty"]
 
 
@@ -32,6 +33,8 @@ def dispatch(name, phrase, queries, pages, cap, terms):
         return collect_naver(queries, cap)
     if name == "yandex":
         return collect_yandex(queries, cap)
+    if name == "theplace":
+        return collect_theplace(queries, pages, cap)
     if name == "360":
         return collect_360(queries, pages, cap)
     if name == "wikimedia":

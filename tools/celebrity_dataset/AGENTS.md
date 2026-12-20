@@ -20,7 +20,8 @@
 | `cds/identity.py` | medoid 相似度、可疑名单、隔离 |
 | `cds/sources/__init__.py` | `AGGREGATORS`/`ALL_SOURCES` 注册表与 `dispatch()` |
 | `cds/sources/<name>.py` | 每个来源一个模块，统一返回 `[(asset_id, url)]` |
-| `docs/embedding-training.md` | 建集之后的 TI 训练手册：底模选择、参数、`tools/train_embedding.py` 用法、踩坑与验收 |
+| `docs/embedding-training.md` | 建集之后的 TI 训练手册：已验证默认配方（24 张精选图、4 向量、150 步、lr 0.004、`subject.txt`、原生 `v1-5-pruned-emaonly`；成品 `krystal_jung_v15` 实测优于 darkphoenix 版 `krystal_jung_mv4`）、celebrity 批画像与高赞参考档案、其它高评价路线（8 向量/长训/LoRA）、krystal 单向量基线、底模选择与原生 base 对比实测、训练加速与 UI 占用检查（默认 xformers/SDP/channels_last + torch.compile UNet，11.4→3.4 s/step）、`tools/train_embedding.py` 用法、踩坑与验收 |
+| `docs/celebrity-training-methods.md` | 从 `models/embeddings/celebrity/` 存档提炼的高评价训练方式独立参考：JG 短训、短训高向量、4000 步 10 向量组、Subject 精修、长训单人配方、SoloTI 大向量、高下载极端范数警示，含可复用命令、参数映射与完整档案表 |
 
 `indonesia.py` 同时实现 Popbela 和 IDN Times，两者是同一套 CMS。
 

@@ -43,6 +43,14 @@ def parse_args(argv):
     parser.add_argument("--shuffle-tags", action="store_true")
     parser.add_argument("--tag-drop-out", type=float, default=0.0)
     parser.add_argument("--clip-skip", type=int, default=1, help="CLIP stop at last layers used for training/sampling (overrides config.json)")
+    parser.add_argument("--xattention", action=argparse.BooleanOptionalAction, default=True,
+                        help="enable xformers/SDP/channels_last cross-attention optimizations during training (default: on)")
+    parser.add_argument("--compile-unet", action=argparse.BooleanOptionalAction, default=True,
+                        help="compile the UNet with torch.compile for faster training (default: on; first step compiles ~3 min)")
+    parser.add_argument("--allow-running-ui", action="store_true",
+                        help="train even if the WebUI is running (slower because it shares the GPU)")
+    parser.add_argument("--ui-wait", type=int, default=120,
+                        help="seconds to wait for the WebUI to close before giving up (default: 120)")
     parser.add_argument("--ckpt", default=None, help="checkpoint path override (default: config.json selection)")
     parser.add_argument("--no-overwrite", action="store_true", help="refuse to replace an existing embedding file")
     parser.add_argument("--sample", default=None, help="sample prompt; when set the script only generates images")
@@ -63,6 +71,10 @@ def boot_webui(args):
     warnings.filterwarnings("ignore", message=r".*`resume_download` is deprecated.*", category=FutureWarning)
 
     sys.argv = [sys.argv[0], "--skip-load-model-at-start"]
+    if args.xattention:
+        sys.argv += ["--xformers", "--opt-sdp-attention", "--opt-channelslast"]
+    if args.compile_unet:
+        sys.argv += ["--compile-unet"]
     if args.ckpt:
         sys.argv += ["--ckpt", args.ckpt]
 
@@ -74,8 +86,14 @@ def boot_webui(args):
 
     from modules import shared
 
+    if args.xattention:
+        shared.opts.training_xattention_optimizations = True
     shared.opts.CLIP_stop_at_last_layers = args.clip_skip
     print(f"clip_skip: {shared.opts.CLIP_stop_at_last_layers}", flush=True)
+    print(
+        f"training accelerations: xattention={args.xattention} compile_unet={args.compile_unet}",
+        flush=True,
+    )
 
 
 def load_model():
@@ -107,6 +125,10 @@ def train(args):
         ti.create_embedding(args.name, args.vectors, True, init_text=args.init_text)
         sd_hijack.model_hijack.embedding_db.load_textual_inversion_embeddings(force_reload=True)
         print(f"embedding created from scratch: {embedding_file}", flush=True)
+        print(
+            f"attention optimizer: {getattr(sd_hijack.current_optimizer, 'name', None)}",
+            flush=True,
+        )
         print(
             "training: "
             f"data={args.data} steps={args.steps} lr={args.lr} batch={args.batch_size} "
@@ -187,8 +209,54 @@ def sample(args):
         print(path, flush=True)
 
 
+def running_webui_ports(ports=(7860, 7861)):
+    import socket
+
+    found = []
+    for port in ports:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.settimeout(0.5)
+            if sock.connect_ex(("127.0.0.1", port)) == 0:
+                found.append(port)
+    return found
+
+
+def ensure_webui_closed(args):
+    ports = running_webui_ports()
+    if not ports:
+        return True
+    listed = ", ".join(f"127.0.0.1:{port}" for port in ports)
+    print(
+        f"WARNING: WebUI is running at {listed}.\n"
+        "         It keeps a model in GPU memory and will slow down training.\n"
+        "         Close the WebUI (or unload its model) to train at full speed.",
+        flush=True,
+    )
+    if args.allow_running_ui:
+        print("WARNING: --allow-running-ui set; continuing with the WebUI running (slower).", flush=True)
+        return True
+    if args.ui_wait <= 0:
+        print("ERROR: close the WebUI and re-run, or pass --allow-running-ui to train anyway.", flush=True)
+        return False
+    print(f"Waiting up to {args.ui_wait}s for the WebUI to close...", flush=True)
+    deadline = time.time() + args.ui_wait
+    while time.time() < deadline:
+        time.sleep(2)
+        if not running_webui_ports():
+            print("WebUI closed; continuing training.", flush=True)
+            return True
+    print(
+        "ERROR: WebUI is still running; training not started (it would be much slower).\n"
+        "       Close the WebUI and re-run, or pass --allow-running-ui to train anyway.",
+        flush=True,
+    )
+    return False
+
+
 def main(argv):
     args = parse_args(argv)
+    if not args.sample and not ensure_webui_closed(args):
+        return 2
     boot_webui(args)
     load_model()
     if args.sample:

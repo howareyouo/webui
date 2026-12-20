@@ -25,6 +25,7 @@ COMMANDLINE_ARGS = [
     "--opt-sdp-attention",
     "--opt-channelslast",
     "--xformers",
+    "--compile-unet",
 ]
 
 # 启动前设置的环境变量
@@ -45,6 +46,7 @@ def load_settings() -> None:
     path = settings_file()
     if not path.exists():
         return
+    global VENV_DIR, COMMANDLINE_ARGS, ENV
     scope: dict = {}
     exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"), scope)
     for name in ("VENV_DIR", "COMMANDLINE_ARGS", "ENV"):

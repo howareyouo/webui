@@ -94,9 +94,9 @@ venv/Scripts/python.exe -u tools/train_embedding.py \
     > tmp/train_<emb>.log 2>&1
 ```
 
-- Acceleration is on by default (xformers/SDP/channels_last + torch.compile UNet). Measured end-to-end on
-  RTX 4070: 150 steps ~7 min, 300 steps ~13 min, 400 steps ~17 min (first run after a cold compile cache
-  adds ~3 min). The log start must contain `training accelerations: xattention=True compile_unet=True`
+- Acceleration is on by default (xformers/SDP/channels_last). Measured end-to-end on
+  RTX 4070: 150 steps ~7 min, 300 steps ~13 min, 400 steps ~17 min (with the UNet torch.compile that was applied then).
+  The log start must contain `training accelerations: xattention=True`
   and `attention optimizer: xformers`, and the end must contain `finished: step=150`, with no
   `Error training embedding`.
 - Intermediate checkpoints: `textual_inversion/<emb>/<YYYY-MM-DD>/<emb>/embeddings/<emb>-{25,50,75,100,125,150}.pt`.

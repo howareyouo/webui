@@ -12,8 +12,8 @@ the first run produces a usable file:
   weakest likeness to the source set (mean 0.147 cosine to the dataset centroid vs 0.389 for `v10d400`);
   the same 24/4/150 recipe with `--lr 0.005` (`krystal_jung_lr005`) is the better default at the same
   ~7 min cost, and `v10d400` is the strongest-likeness option (details in "Parameter variants").
-- **Training acceleration (measured 2026-12-20, on by default)**: xformers + SDP + channels_last +
-  torch.compile UNet, ~3.4 s/step (baseline 11.4 s/step, 150 steps ~7–8 min end-to-end); before training it detects
+- **Training acceleration (measured 2026-12-20, on by default)**: xformers + SDP + channels_last,
+  ~3.4 s/step (baseline 11.4 s/step, 150 steps ~7–8 min end-to-end); before training it detects
   7860/7861 and asks you to close a running UI first (waits up to 120 seconds).
 - The pitfalls from training `krystal_jung` on 2026-12-19 and the single-vector baseline workflow (292
   images, 2400 steps, 16 min); only used when the dataset is very large or when reusing the old flow.
@@ -233,7 +233,7 @@ venv/Scripts/python.exe tools/celebrity_dataset/check_identity.py train/person -
 # 3. Train (24 images example; for 15 images change --gradient-step to 5)
 #    Use native v1-5-pruned-emaonly (measured more natural than darkphoenix); other realistic models work too
 #    Close the WebUI first: the script detects 7860/7861 and waits up to 120 s, then aborts
-#    Acceleration (xattention + torch.compile UNet) is on by default, no extra flags needed
+#    Acceleration (xattention) is on by default, no extra flags needed
 venv/Scripts/python.exe tools/train_embedding.py \
     --name person_name --data train/person --vectors 4 \
     --ckpt models/Stable-diffusion/v1-5-pruned-emaonly.safetensors \
@@ -404,7 +404,7 @@ batch 3, gradient-step 8, lr 0.004, native `v1-5-pruned-emaonly`.
 | --- | --- | --- |
 | Baseline: no attention optimization (`training_xattention_optimizations=False` → `undo_optimizations()`, and no `--xformers`) | 4 steps 45.7 s, **11.42 s/step** | ~29 min |
 | `--xformers --opt-sdp-attention --opt-channelslast` + `training_xattention_optimizations=True` | 4 steps 13.7 s, **3.42 s/step** (~3.3×) | ~8–9 min |
-| Plus `--compile-unet` (current default) | cold-cache first compile 193 s, then ~**2 s/step** (warm cache first ~30 s); VRAM ~6.5 GB | ~8–9 min total |
+| During the 2026-12-20 runs, UNet torch.compile was applied on top (since removed): ~**2 s/step**, VRAM ~6.5 GB | ~8–9 min total |
 
 End-to-end durations measured with default acceleration on 2026-12-20 (UI closed, 24 images, batch 3,
 gradient-step 8, native base): 150 steps **6.8–7.0 min** (`v8`, `lr005`), 300 steps **13.4 min** (`d300`),
@@ -414,12 +414,11 @@ gradient-step 8, native base): 150 steps **6.8–7.0 min** (`v8`, `lr005`), 300 
   - `shared.opts.training_xattention_optimizations` defaults to False, so `textual_inversion.train()` calls `undo_optimizations()`;
   - the standalone script wasn't passing `--xformers`, and `modules/import_hook.py` sets `sys.modules["xformers"]` to None;
   - shared GPU with the running WebUI (VRAM 11.6/12.3 GiB, utilization 100% at the time).
-  All three are now handled: the script passes `--xformers --opt-sdp-attention --opt-channelslast --compile-unet`
+  All three are now handled: the script passes `--xformers --opt-sdp-attention --opt-channelslast`
   by default and forces `training_xattention_optimizations=True` after `initialize()`.
-- The startup log prints `training accelerations: xattention=True compile_unet=True` and
+- The startup log prints `training accelerations: xattention=True` and
   `attention optimizer: xformers`; those two lines mean acceleration is active.
-- For compatibility troubleshooting can be turned off: `--no-xattention` (attention optimizations),
-  `--no-compile-unet` (torch.compile).
+- For compatibility troubleshooting can be turned off: `--no-xattention` (attention optimizations).
 
 ### Close WebUI before training (default check)
 
@@ -475,7 +474,7 @@ Before loading the model the script checks whether 127.0.0.1:7860 / 127.0.0.1:78
 9. **Don't regress training acceleration**: `training_xattention_optimizations` defaults to False in A1111, and
    a standalone process not passing `--xformers` is blocked by `import_hook.py`; missing either degrades from
    3.4 s/step to 11.4 s/step. `tools/train_embedding.py` now enables and overrides by default; keep the default
-   `--xattention` and `--compile-unet` when editing the script.
+   `--xattention` when editing the script.
 
 ## Validation checklist
 
@@ -499,7 +498,6 @@ trigger synchronous loading of `shared.sd_model`, call training or sampling.
 
 - `--xattention` / `--no-xattention`: default on, passes `--xformers --opt-sdp-attention --opt-channelslast`
   and forces `training_xattention_optimizations=True`.
-- `--compile-unet` / `--no-compile-unet`: default on, compiles the UNet with torch.compile (first time ~30–193 s).
 - `--allow-running-ui` / `--ui-wait N`: allow training anyway when a WebUI is on 7860/7861 / adjust wait seconds (default 120).
 
 - `--clip-skip`: default 1, overrides `config.json`'s `CLIP_stop_at_last_layers`.

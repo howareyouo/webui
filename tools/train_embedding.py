@@ -45,8 +45,6 @@ def parse_args(argv):
     parser.add_argument("--clip-skip", type=int, default=1, help="CLIP stop at last layers used for training/sampling (overrides config.json)")
     parser.add_argument("--xattention", action=argparse.BooleanOptionalAction, default=True,
                         help="enable xformers/SDP/channels_last cross-attention optimizations during training (default: on)")
-    parser.add_argument("--compile-unet", action=argparse.BooleanOptionalAction, default=True,
-                        help="compile the UNet with torch.compile for faster training (default: on; first step compiles ~3 min)")
     parser.add_argument("--allow-running-ui", action="store_true",
                         help="train even if the WebUI is running (slower because it shares the GPU)")
     parser.add_argument("--ui-wait", type=int, default=120,
@@ -73,8 +71,6 @@ def boot_webui(args):
     sys.argv = [sys.argv[0], "--skip-load-model-at-start"]
     if args.xattention:
         sys.argv += ["--xformers", "--opt-sdp-attention", "--opt-channelslast"]
-    if args.compile_unet:
-        sys.argv += ["--compile-unet"]
     if args.ckpt:
         sys.argv += ["--ckpt", args.ckpt]
 
@@ -91,7 +87,7 @@ def boot_webui(args):
     shared.opts.CLIP_stop_at_last_layers = args.clip_skip
     print(f"clip_skip: {shared.opts.CLIP_stop_at_last_layers}", flush=True)
     print(
-        f"training accelerations: xattention={args.xattention} compile_unet={args.compile_unet}",
+        f"training accelerations: xattention={args.xattention}",
         flush=True,
     )
 

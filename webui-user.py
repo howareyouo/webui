@@ -25,7 +25,6 @@ COMMANDLINE_ARGS = [
     "--opt-sdp-attention",
     "--opt-channelslast",
     "--xformers",
-    "--compile-unet",
 ]
 
 # 启动前设置的环境变量

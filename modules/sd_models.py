@@ -767,6 +767,12 @@ def apply_unet_compile(sd_model):
         return
 
     try:
+        if torch.backends.cudnn.is_available():
+            torch.backends.cudnn.benchmark = True
+    except Exception:
+        errors.report("Failed to enable cuDNN benchmark", exc_info=True)
+
+    try:
         mode = shared.cmd_opts.compile_unet_mode
         compile_kwargs = {'backend': 'inductor'}
         if mode != 'default':

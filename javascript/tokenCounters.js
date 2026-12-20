@@ -27,15 +27,17 @@ function recalculatePromptTokens(name) {
 
 function recalculate_prompts_txt2img() {
     // Called from Gradio
-    recalculatePromptTokens('txt2img_prompt');
-    recalculatePromptTokens('txt2img_neg_prompt');
+    const ids = uiIds.tab('txt2img');
+    recalculatePromptTokens(ids.prompt);
+    recalculatePromptTokens(ids.neg_prompt);
     return Array.from(arguments);
 }
 
 function recalculate_prompts_img2img() {
     // Called from Gradio
-    recalculatePromptTokens('img2img_prompt');
-    recalculatePromptTokens('img2img_neg_prompt');
+    const ids = uiIds.tab('img2img');
+    recalculatePromptTokens(ids.prompt);
+    recalculatePromptTokens(ids.neg_prompt);
     return Array.from(arguments);
 }
 
@@ -68,10 +70,12 @@ function toggleTokenCountingVisibility(id, id_counter, id_button) {
 }
 
 function runCodeForTokenCounters(fun) {
-    fun('txt2img_prompt', 'txt2img_token_counter', 'txt2img_token_button');
-    fun('txt2img_neg_prompt', 'txt2img_negative_token_counter', 'txt2img_negative_token_button');
-    fun('img2img_prompt', 'img2img_token_counter', 'img2img_token_button');
-    fun('img2img_neg_prompt', 'img2img_negative_token_counter', 'img2img_negative_token_button');
+    const txt2img = uiIds.tab('txt2img');
+    const img2img = uiIds.tab('img2img');
+    fun(txt2img.prompt, txt2img.token_counter, txt2img.token_button);
+    fun(txt2img.neg_prompt, txt2img.negative_token_counter, txt2img.negative_token_button);
+    fun(img2img.prompt, img2img.token_counter, img2img.token_button);
+    fun(img2img.neg_prompt, img2img.negative_token_counter, img2img.negative_token_button);
 }
 
 onUiLoaded(function() {

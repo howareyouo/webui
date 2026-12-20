@@ -59,7 +59,7 @@ function modalImageSwitch(offset) {
 function saveImage() {
     const tab = getActiveTab();
     if (isGenerateTab(tab)) {
-        _("save_" + tab.label).click();
+        _(uiIds.tab(tab.label).save).click();
     } else {
         console.error("missing implementation for saving modal of this type");
     }

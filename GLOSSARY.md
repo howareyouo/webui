@@ -8,6 +8,30 @@ The browser-side UI layer (`script.js` + `javascript/`) drives the Gradio front-
 A single unit of backend work — a generation, an upscale, an extension check, or a module merge — identified by a task id and followed to completion through a progress feed.
 _Avoid_: Job, request, operation
 
+**Generation request**:
+The named set of inputs for one generation — prompt, parameters, model, output directories and script arguments — built from positional Tab values by the generation module (`modules/generation.py`), shared by the txt2img and img2img Tabs and the REST API.
+_Avoid_: Params dict, args tuple, options bundle
+
+**UI ids table**:
+The single source of truth for element ids on a generation Tab (`javascript/uiIds.js`), consumed by both the browser side (`uiIds.tab`) and the Python side (`modules/ui_ids.py`) through a `<tab>` placeholder.
+_Avoid_: Ids dict, elem_id list, per-tab id map
+
+**_js adapter**:
+The named builders in `modules/ui_js.py` that own every `_js=` string handed to Gradio, pinning the Python ↔ browser-global contract kept alive by the global aliases (ADR-0001).
+_Avoid_: Inline JS string, callback string
+
+**Option reaction**:
+A callback registered against a settings key (`modules/option_reactions.py`) that fires on a value change, in registration order, before the legacy per-option onchange hook.
+_Avoid_: Onchange handler, settings watcher
+
+**Catalogue**:
+The part of an extra-networks page (`modules/ui_extra_networks_catalogue.py`) that discovers items, caches their metadata and previews, and produces searchable sort keys.
+_Avoid_: Lister, item store, page backend
+
+**Cards**:
+The part of an extra-networks page (`modules/ui_extra_networks_cards.py`) that renders catalogue items as HTML cards and the pane layout.
+_Avoid_: Card renderer, item HTML
+
 **Prompt**:
 The positive or negative text that conditions a generation, edited in a textarea on the txt2img and img2img tabs.
 _Avoid_: Input text, caption

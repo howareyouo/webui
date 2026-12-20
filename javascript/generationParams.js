@@ -21,13 +21,13 @@ let modalObserver = new MutationObserver(function(mutations) {
 
     mutations.forEach(function(mutationRecord) {
         if (mutationRecord.target.style.display === 'none') {
-            _(tabElemId(tab, "generation_info_button"))?.click();
+            _(uiIds.tab(tab.id.substring(4)).generation_info_button)?.click();
         }
     });
 });
 
 function attachGalleryListeners(tab_name) {
-    var gallery = $('#' + tab_name + '_gallery');
+    var gallery = $(`#${uiIds.tab(tab_name).gallery}`);
     gallery?.addEventListener('click', () => _(tab_name + "_generation_info_button").click());
     gallery?.addEventListener('keydown', (e) => {
         if (e.key == 'ArrowLeft' || e.key == 'ArrowRight') { // left or right arrow

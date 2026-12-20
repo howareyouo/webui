@@ -11,6 +11,8 @@ from modules import prompt_analyzer, ui_js
 DIALOG_ID = "txt2img_prompt_analyze_dialog"
 OUTPUT_ID = "txt2img_prompt_analyze_output"
 
+EMPTY_MESSAGE = "提示词为空。"
+
 LEVEL_LABELS = {
     "error": "错误",
     "warning": "警告",
@@ -31,56 +33,71 @@ def _render_issue(issue):
     )
 
 
-def _render_chunk(chunk):
+def _render_chunk(chunk, token_limit):
     return (
         f'<tr><td class="prompt-analyze-chunk-index">{chunk["index"]}</td>'
         f'<td class="prompt-analyze-chunk-text">{html.escape(chunk["text"])}</td>'
-        f'<td class="prompt-analyze-chunk-tokens">{chunk["token_count"]}/{prompt_analyzer.MAX_TOKENS_PER_CHUNK}</td></tr>'
+        f'<td class="prompt-analyze-chunk-tokens">{chunk["token_count"]}/{token_limit}</td></tr>'
     )
 
 
-def render_report(result):
+def _render_section(glyph, section_id, label, result):
+    """Analysis of one prompt; `section_id` is 'pos' or 'neg'."""
     if result.get("empty"):
-        return (
-            '<div class="prompt-analyze-modal">'
-            '<div class="prompt-analyze-header"><div class="prompt-analyze-title">提示词分析</div>'
-            '<button type="button" class="prompt-analyze-close" title="Close">✕</button></div>'
-            '<div class="prompt-analyze-body"><div class="prompt-analyze-empty">提示词为空。</div></div>'
+        body = f'<div class="prompt-analyze-empty">{EMPTY_MESSAGE}</div>'
+        actions = ""
+    else:
+        issues = "".join(_render_issue(issue) for issue in result.get("issues", []))
+        chunks = "".join(_render_chunk(chunk, prompt_analyzer.MAX_TOKENS_PER_CHUNK) for chunk in result.get("chunks", []))
+        body = (
+            f'<ul class="prompt-analyze-issues">{issues}</ul>'
+            '<div class="prompt-analyze-section-title">分段</div>'
+            f'<table class="prompt-analyze-chunks">{chunks}</table>'
+            '<div class="prompt-analyze-section-title">优化后的提示词</div>'
+            f'<pre class="prompt-analyze-optimized">{html.escape(result.get("optimized", ""))}</pre>'
+        )
+        actions = (
+            '<div class="prompt-analyze-actions">'
+            f'<button type="button" class="prompt-analyze-apply" data-section="{section_id}">替换{label}</button>'
             '</div>'
         )
 
-    issues = "".join(_render_issue(issue) for issue in result.get("issues", []))
-    chunks = "".join(_render_chunk(chunk) for chunk in result.get("chunks", []))
+    return (
+        f'<section class="prompt-analyze-section" data-section="{section_id}">'
+        '<div class="prompt-analyze-section-head">'
+        f'<div class="prompt-analyze-section-title">{glyph} {label}</div>'
+        f'<div class="prompt-analyze-subtitle">共 {result["token_count"]} token，'
+        f'{len(result.get("chunks", []))} 段（BREAK 分段）</div>'
+        f'{actions}'
+        '</div>'
+        f'<div class="prompt-analyze-section-body">{body}</div>'
+        '</section>'
+    )
+
+
+def render_report(positive, negative=None):
+    sections = _render_section("▼", "pos", "提示词", positive)
+    if negative is not None:
+        sections += _render_section("▲", "neg", "负面提示词", negative)
 
     return (
         '<div class="prompt-analyze-modal">'
         '<div class="prompt-analyze-header">'
-        '<div class="prompt-analyze-heading">'
-        '<div class="prompt-analyze-title">提示词分析</div>'
-        f'<div class="prompt-analyze-subtitle">共 {result["token_count"]} token，'
-        f'{len(result.get("chunks", []))} 段（BREAK 分段）</div>'
-        '</div>'
+        '<div class="prompt-analyze-heading"><div class="prompt-analyze-title">提示词分析</div></div>'
         '<button type="button" class="prompt-analyze-close" title="Close">✕</button>'
         '</div>'
-        '<div class="prompt-analyze-body">'
-        f'<ul class="prompt-analyze-issues">{issues}</ul>'
-        '<div class="prompt-analyze-section-title">分段</div>'
-        f'<table class="prompt-analyze-chunks">{chunks}</table>'
-        '<div class="prompt-analyze-section-title">优化后的提示词</div>'
-        f'<pre class="prompt-analyze-optimized">{html.escape(result.get("optimized", ""))}</pre>'
-        '<div class="prompt-analyze-actions">'
-        '<button type="button" class="prompt-analyze-apply">替换提示词</button>'
-        '</div>'
-        '</div>'
+        f'<div class="prompt-analyze-body">{sections}</div>'
         '</div>'
     )
 
 
-def analyze(prompt):
-    return render_report(prompt_analyzer.analyze_prompt(prompt or ""))
+def analyze(prompt, negative_prompt=""):
+    positive = prompt_analyzer.analyze_prompt(prompt or "")
+    negative = prompt_analyzer.analyze_prompt(negative_prompt or "")
+    return gr.update(value=render_report(positive, negative)), gr.update(visible=True)
 
 
-def create_prompt_analyzer_ui(button, prompt_component):
+def create_prompt_analyzer_ui(button, prompt_component, negative_prompt_component):
     """Dialog and the wiring that fills it on button click."""
     with gr.Box(elem_id=DIALOG_ID, elem_classes="popup-dialog prompt-analyze-dialog") as dialog:
         output = gr.HTML(elem_id=OUTPUT_ID, value="")
@@ -89,8 +106,8 @@ def create_prompt_analyzer_ui(button, prompt_component):
 
     button.click(
         fn=analyze,
-        inputs=[prompt_component],
-        outputs=[output],
+        inputs=[prompt_component, negative_prompt_component],
+        outputs=[output, dialog],
     ).then(fn=None, _js=ui_js.popup_id(DIALOG_ID))
 
     return output

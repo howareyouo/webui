@@ -3,7 +3,7 @@ from contextlib import ExitStack
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from modules import progress, scripts, shared, shared_items, ui_extra_networks_mount, ui_js, ui_output_panel, ui_toprow
+from modules import progress, scripts, shared, shared_items, ui_extra_networks_mount, ui_ids, ui_js, ui_output_panel, ui_toprow
 from modules.ui_components import ResizeHandleRow
 
 
@@ -15,7 +15,7 @@ def ordered_ui_categories():
 
 
 def create_override_settings_dropdown(tabname, row):
-    dropdown = gr.Dropdown([], label="Override settings", visible=False, elem_id=f"{tabname}_override_settings", multiselect=True)
+    dropdown = gr.Dropdown([], label="Override settings", visible=False, elem_id=ui_ids.tab(tabname).override_settings, multiselect=True)
 
     dropdown.change(
         fn=lambda x: gr.Dropdown.update(visible=bool(x)),
@@ -79,7 +79,7 @@ def create_generation_tab(*, is_img2img: bool, build_category: Callable, wire: C
         if dummy_component is None:
             dummy_component = gr.Label(visible=False)
 
-        extra_tabs = gr.Tabs(elem_id=f"{tabname}_extra_tabs", elem_classes=["extra-networks"])
+        extra_tabs = gr.Tabs(elem_id=ui_ids.tab(tabname).extra_tabs, elem_classes=["extra-networks"])
         extra_tabs.__enter__()
 
         tab = GenerationTab(tabname=tabname, is_img2img=is_img2img, interface=interface, toprow=toprow, dummy_component=dummy_component)
@@ -90,7 +90,7 @@ def create_generation_tab(*, is_img2img: bool, build_category: Callable, wire: C
             with ExitStack() as stack:
                 if settings_in_accordion:
                     stack.enter_context(gr.Accordion("Open for Settings", open=False))
-                stack.enter_context(gr.Column(variant='compact', elem_id=f"{tabname}_settings"))
+                stack.enter_context(gr.Column(variant='compact', elem_id=ui_ids.tab(tabname).settings))
 
                 scripts_module.prepare_ui()
 

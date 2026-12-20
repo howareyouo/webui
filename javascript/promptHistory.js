@@ -80,13 +80,13 @@ document.addEventListener('dblclick', function (event) {
     event.preventDefault();
 
     const promptText = item.querySelector('.prompt-history-text');
-    const promptTextarea = document.querySelector('#txt2img_prompt textarea');
+    const promptTextarea = document.querySelector(`#${uiIds.tab('txt2img').prompt} textarea`);
     if (!promptText || !promptTextarea) return;
 
     updateInput(promptTextarea, promptText.textContent);
 
     const negativeText = item.querySelector('.prompt-history-negative-text');
-    const negativeTextarea = document.querySelector('#txt2img_neg_prompt textarea');
+    const negativeTextarea = document.querySelector(`#${uiIds.tab('txt2img').neg_prompt} textarea`);
     if (negativeTextarea) {
         updateInput(negativeTextarea, negativeText ? negativeText.textContent : "");
     }

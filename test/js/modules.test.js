@@ -47,6 +47,7 @@ function makeSandbox() {
 }
 
 const files = [
+    'uiIds.js',
     'promptTextarea.js',
     'options.js',
     'popup.js',
@@ -66,6 +67,15 @@ function loadAll() {
 }
 
 const s = loadAll()
+
+test('uiIds.tab resolves generation-tab element ids from the shared table', () => {
+    assert.strictEqual(s.uiIds.tab('txt2img').gallery, 'txt2img_gallery')
+    assert.strictEqual(s.uiIds.tab('txt2img').generate, 'txt2img_generate')
+    assert.strictEqual(s.uiIds.tab('img2img').save, 'save_img2img')
+    assert.strictEqual(s.uiIds.tab('img2img').img2img_mode, 'mode_img2img')
+    assert.strictEqual(s.uiIds.tab('img2img').update_resize_to, 'img2img_update_resize_to')
+    assert.strictEqual(s.uiIds.tab('txt2img').neg_prompt, 'txt2img_neg_prompt')
+})
 
 test('promptTextarea.format collapses whitespace and separators', () => {
     assert.strictEqual(s.promptTextarea.format('  one ,  two  '), 'one, two')

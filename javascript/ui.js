@@ -58,14 +58,15 @@ function create_tab_index_args(tabId, args) {
 function get_img2img_tab_index() {
     let res = Array.from(arguments);
     res.splice(-2);
-    res[0] = get_tab_index('mode_img2img');
+    res[0] = get_tab_index(uiIds.tab('img2img').img2img_mode);
     return res;
 }
 
 function setSubmitButtonsVisibility(tabname, showInterrupt, showSkip, showInterrupting) {
-    _(tabname + '_interrupt').style.display = showInterrupt ? "block" : "none";
-    _(tabname + '_skip').style.display = showSkip ? "block" : "none";
-    _(tabname + '_interrupting').style.display = showInterrupting ? "block" : "none";
+    const ids = uiIds.tab(tabname);
+    _(ids.interrupt).style.display = showInterrupt ? "block" : "none";
+    _(ids.skip).style.display = showSkip ? "block" : "none";
+    _(ids.interrupting).style.display = showInterrupting ? "block" : "none";
 }
 
 function showSubmitButtons(tabname, show) {
@@ -77,7 +78,7 @@ function showSubmitInterruptingPlaceholder(tabname) {
 }
 
 function showRestoreProgressButton(tabname, show) {
-    var button = _(tabname + "_restore_progress");
+    var button = _(uiIds.tab(tabname).restore_progress);
     if (!button) return;
     button.style.setProperty('display', show ? 'flex' : 'none', 'important');
 }
@@ -99,7 +100,7 @@ function submit_txt2img_upscale() {
 function submit_img2img() {
     var res = create_submit_args(arguments);
     res[0] = startTask('img2img', true);
-    res[1] = get_tab_index('mode_img2img');
+    res[1] = get_tab_index(uiIds.tab('img2img').img2img_mode);
     return res;
 }
 
@@ -112,11 +113,12 @@ function submit_extras() {
 function restoreProgress(tabname) {
     showRestoreProgressButton(tabname, false);
 
+    var ids = uiIds.tab(tabname);
     var id = localGet(tabname + "_task_id");
 
     if (id) {
         showSubmitInterruptingPlaceholder(tabname);
-        requestProgress(id, _(tabname + '_gallery_container'), _(tabname + '_gallery'), function () {
+        requestProgress(id, _(ids.gallery_container), _(ids.gallery), function () {
             showSubmitButtons(tabname, true);
         }, null, 0);
     }
@@ -138,8 +140,8 @@ function restoreProgressImg2img() {
  * pasting of resolutions in the form of "width x height".
  */
 function setupResolutionPasting(tabname) {
-    var width = $(`#${tabname}_width input[type=number]`);
-    var height = $(`#${tabname}_height input[type=number]`);
+    var width = $(`#${uiIds.tab(tabname).width} input[type=number]`);
+    var height = $(`#${uiIds.tab(tabname).height} input[type=number]`);
     for (const el of [width, height]) {
         el.on('paste', function (event) {
             var pasteData = event.clipboardData.getData('text/plain');
@@ -221,7 +223,7 @@ function selectCheckpoint(name) {
 }
 
 function currentImg2imgSourceResolution(w, h, scaleBy) {
-    var img = $('#mode_img2img > div[style="display: block;"] img');
+    var img = $(`#${uiIds.tab('img2img').img2img_mode} > div[style="display: block;"] img`);
     return img ? [img.naturalWidth, img.naturalHeight, scaleBy] : [0, 0, scaleBy];
 }
 
@@ -230,7 +232,7 @@ function updateImg2imgResizeToTextAfterChangingImage() {
     // There may be a better solution, but this is simple and straightforward so I'm going with it.
 
     setTimeout(function () {
-        _('img2img_update_resize_to').click()
+        _(uiIds.tab('img2img').update_resize_to).click()
     }, 500)
 
     return []
@@ -246,8 +248,8 @@ function setRandomSeed(elem_id) {
 }
 
 function switchWidthHeight(tabname) {
-    var width = $("#" + tabname + "_width input[type=number]");
-    var height = $("#" + tabname + "_height input[type=number]");
+    var width = $(`#${uiIds.tab(tabname).width} input[type=number]`);
+    var height = $(`#${uiIds.tab(tabname).height} input[type=number]`);
     if (!width || !height) return [];
 
     var tmp = width.value;

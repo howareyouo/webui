@@ -5,7 +5,7 @@ import os
 
 import gradio as gr
 
-from modules import call_queue, shared, ui_common, ui_tempdir, util, ui_js
+from modules import call_queue, shared, ui_common, ui_ids, ui_tempdir, util, ui_js
 import modules.scripts
 from modules import ui_output_files
 from modules.ui_components import ToolButton
@@ -59,35 +59,39 @@ def _open_folder(path, images=None, index=None):
 
 
 def _build_buttons(tabname, res):
-    open_folder_button = ToolButton(folder_symbol, elem_id=f'{tabname}_open_folder', visible=not shared.cmd_opts.hide_ui_dir_config, tooltip="Open images output directory.")
+    ids = ui_ids.tab(tabname)
+
+    open_folder_button = ToolButton(folder_symbol, elem_id=ids.open_folder, visible=not shared.cmd_opts.hide_ui_dir_config, tooltip="Open images output directory.")
 
     save = save_zip = None
     if tabname != "extras":
-        save = ToolButton('💾', elem_id=f'save_{tabname}', tooltip=f"Save the image to a dedicated directory ({shared.opts.outdir_save}).")
-        save_zip = ToolButton('🗃️', elem_id=f'save_zip_{tabname}', tooltip=f"Save zip archive with images to a dedicated directory ({shared.opts.outdir_save})")
+        save = ToolButton('💾', elem_id=ids.save, tooltip=f"Save the image to a dedicated directory ({shared.opts.outdir_save}).")
+        save_zip = ToolButton('🗃️', elem_id=ids.save_zip, tooltip=f"Save zip archive with images to a dedicated directory ({shared.opts.outdir_save})")
 
     buttons = {
-        'img2img': ToolButton('🖼️', elem_id=f'{tabname}_send_to_img2img', tooltip="Send image and generation parameters to img2img tab."),
-        'inpaint': ToolButton('🎨️', elem_id=f'{tabname}_send_to_inpaint', tooltip="Send image and generation parameters to img2img inpaint tab."),
-        'extras': ToolButton('📐', elem_id=f'{tabname}_send_to_extras', tooltip="Send image and generation parameters to extras tab.")
+        'img2img': ToolButton('🖼️', elem_id=ids.send_to_img2img, tooltip="Send image and generation parameters to img2img tab."),
+        'inpaint': ToolButton('🎨️', elem_id=ids.send_to_inpaint, tooltip="Send image and generation parameters to img2img inpaint tab."),
+        'extras': ToolButton('📐', elem_id=ids.send_to_extras, tooltip="Send image and generation parameters to extras tab.")
     }
 
     if tabname == 'txt2img':
-        res.button_upscale = ToolButton('✨', elem_id=f'{tabname}_upscale', tooltip="Create an upscaled version of the current image using hires fix settings.")
+        res.button_upscale = ToolButton('✨', elem_id=ids.upscale, tooltip="Create an upscaled version of the current image using hires fix settings.")
 
     return open_folder_button, save, save_zip, buttons
 
 
 def _wire_save_panel(tabname, res, save, save_zip):
-    download_files = gr.File(None, file_count="multiple", interactive=False, show_label=False, visible=False, elem_id=f'download_files_{tabname}')
+    ids = ui_ids.tab(tabname)
+
+    download_files = gr.File(None, file_count="multiple", interactive=False, show_label=False, visible=False, elem_id=ids.download_files)
 
     with gr.Group():
-        res.infotext = gr.HTML(elem_id=f'html_info_{tabname}', elem_classes="infotext")
-        res.html_log = gr.HTML(elem_id=f'html_log_{tabname}', elem_classes="html-log")
+        res.infotext = gr.HTML(elem_id=ids.html_info, elem_classes="infotext")
+        res.html_log = gr.HTML(elem_id=ids.html_log, elem_classes="html-log")
 
-        res.generation_info = gr.Textbox(visible=False, elem_id=f'generation_info_{tabname}')
+        res.generation_info = gr.Textbox(visible=False, elem_id=ids.generation_info)
         if tabname == 'txt2img' or tabname == 'img2img':
-            generation_info_button = gr.Button(visible=False, elem_id=f"{tabname}_generation_info_button")
+            generation_info_button = gr.Button(visible=False, elem_id=ids.generation_info_button)
             generation_info_button.click(
                 fn=update_generation_info,
                 _js=ui_js.generation_info(),
@@ -140,16 +144,17 @@ def mount(tabname, outdir, toprow=None):
     """Builds the output panel for `tabname` and wires its gallery, save, generation-info and paste buttons."""
 
     res = OutputPanel()
+    ids = ui_ids.tab(tabname)
 
-    with gr.Column(elem_id=f"{tabname}_results"):
+    with gr.Column(elem_id=ids.results):
         if toprow:
             toprow.create_inline_toprow_image()
 
-        with gr.Column(variant='panel', elem_id=f"{tabname}_results_panel"):
-            with gr.Group(elem_id=f"{tabname}_gallery_container"):
-                res.gallery = gr.Gallery(label='Output', show_label=False, elem_id=f"{tabname}_gallery", columns=4, preview=True, height=shared.opts.gallery_height or None)
+        with gr.Column(variant='panel', elem_id=ids.results_panel):
+            with gr.Group(elem_id=ids.gallery_container):
+                res.gallery = gr.Gallery(label='Output', show_label=False, elem_id=ids.gallery, columns=4, preview=True, height=shared.opts.gallery_height or None)
 
-            with gr.Row(elem_id=f"image_buttons_{tabname}", elem_classes="image-buttons"):
+            with gr.Row(elem_id=ids.image_buttons, elem_classes="image-buttons"):
                 open_folder_button, save, save_zip, buttons = _build_buttons(tabname, res)
 
                 open_folder_button.click(
@@ -165,9 +170,9 @@ def mount(tabname, outdir, toprow=None):
             if tabname != "extras":
                 _wire_save_panel(tabname, res, save, save_zip)
             else:
-                res.generation_info = gr.HTML(elem_id=f'html_info_x_{tabname}')
-                res.infotext = gr.HTML(elem_id=f'html_info_{tabname}', elem_classes="infotext")
-                res.html_log = gr.HTML(elem_id=f'html_log_{tabname}')
+                res.generation_info = gr.HTML(elem_id=ids.html_info_x)
+                res.infotext = gr.HTML(elem_id=ids.html_info, elem_classes="infotext")
+                res.html_log = gr.HTML(elem_id=ids.html_log)
 
             _register_paste_buttons(tabname, res, buttons)
 

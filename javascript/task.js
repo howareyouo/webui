@@ -25,7 +25,7 @@ var task = (function () {
             localSet(tabname + '_task_id', id)
         }
 
-        requestProgress(id, _(tabname + '_gallery_container'), _(tabname + '_gallery'), function () {
+        requestProgress(id, _(uiIds.tab(tabname).gallery_container), _(uiIds.tab(tabname).gallery), function () {
             showSubmitButtons(tabname, true)
             if (restoreProgress) {
                 localRemove(tabname + '_task_id')

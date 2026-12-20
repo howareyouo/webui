@@ -1,6 +1,6 @@
 import gradio as gr
 
-from modules import shared, ui_prompt_styles, ui_prompt_history, ui_prompt_analyzer, ui_js
+from modules import shared, ui_ids, ui_prompt_styles, ui_prompt_history, ui_prompt_analyzer, ui_js
 import modules.images
 
 from modules.ui_components import ToolButton
@@ -43,11 +43,12 @@ class Toprow:
             id_part = "img2img" if is_img2img else "txt2img"
 
         self.id_part = id_part
+        self.ids = ui_ids.tab(id_part)
         self.is_img2img = is_img2img
         self.is_compact = is_compact
 
         if not is_compact:
-            with gr.Row(elem_id=f"{id_part}_toprow", variant="compact"):
+            with gr.Row(elem_id=self.ids.toprow, variant="compact"):
                 self.create_classic_toprow()
         else:
             self.create_submit_box()
@@ -60,7 +61,7 @@ class Toprow:
     def create_classic_toprow(self):
         self.create_prompts()
 
-        with gr.Column(scale=1, elem_id=f"{self.id_part}_actions_column"):
+        with gr.Column(scale=1, elem_id=self.ids.actions_column):
             self.create_submit_box()
 
             self.create_tools_row()
@@ -86,13 +87,13 @@ class Toprow:
         self.submit_box.render()
 
     def create_prompts(self):
-        with gr.Column(elem_id=f"{self.id_part}_prompt_container", elem_classes=["prompt-container-compact"] if self.is_compact else [], scale=6):
-            with gr.Row(elem_id=f"{self.id_part}_prompt_row", elem_classes=["prompt-row"]):
-                self.prompt = gr.Textbox(label="Prompt", elem_id=f"{self.id_part}_prompt", show_label=False, lines=3, placeholder="Prompt", elem_classes=["prompt"])
-                self.prompt_img = gr.File(label="", elem_id=f"{self.id_part}_prompt_image", file_count="single", type="binary", visible=False)
+        with gr.Column(elem_id=self.ids.prompt_container, elem_classes=["prompt-container-compact"] if self.is_compact else [], scale=6):
+            with gr.Row(elem_id=self.ids.prompt_row, elem_classes=["prompt-row"]):
+                self.prompt = gr.Textbox(label="Prompt", elem_id=self.ids.prompt, show_label=False, lines=3, placeholder="Prompt", elem_classes=["prompt"])
+                self.prompt_img = gr.File(label="", elem_id=self.ids.prompt_image, file_count="single", type="binary", visible=False)
 
-            with gr.Row(elem_id=f"{self.id_part}_neg_prompt_row", elem_classes=["prompt-row"]):
-                self.negative_prompt = gr.Textbox(label="Negative prompt", elem_id=f"{self.id_part}_neg_prompt", show_label=False, lines=2, placeholder="Negative prompt", elem_classes=["prompt"])
+            with gr.Row(elem_id=self.ids.neg_prompt_row, elem_classes=["prompt-row"]):
+                self.negative_prompt = gr.Textbox(label="Negative prompt", elem_id=self.ids.neg_prompt, show_label=False, lines=2, placeholder="Negative prompt", elem_classes=["prompt"])
 
         self.prompt_img.change(
             fn=modules.images.image_data,
@@ -102,13 +103,13 @@ class Toprow:
         )
 
     def create_submit_box(self):
-        with gr.Row(elem_id=f"{self.id_part}_generate_box", elem_classes=["generate-box"] + (["generate-box-compact"] if self.is_compact else []), render=not self.is_compact) as submit_box:
+        with gr.Row(elem_id=self.ids.generate_box, elem_classes=["generate-box"] + (["generate-box-compact"] if self.is_compact else []), render=not self.is_compact) as submit_box:
             self.submit_box = submit_box
 
-            self.interrupt = gr.Button('Interrupt', elem_id=f"{self.id_part}_interrupt", elem_classes="generate-box-interrupt", tooltip="End generation immediately or after completing current batch")
-            self.skip = gr.Button('Skip', elem_id=f"{self.id_part}_skip", elem_classes="generate-box-skip", tooltip="Stop generation of current batch and continues onto next batch")
-            self.interrupting = gr.Button('Interrupting...', elem_id=f"{self.id_part}_interrupting", elem_classes="generate-box-interrupting", tooltip="Interrupting generation...")
-            self.submit = gr.Button('Generate', elem_id=f"{self.id_part}_generate", variant='primary', tooltip="Right click generate forever menu")
+            self.interrupt = gr.Button('Interrupt', elem_id=self.ids.interrupt, elem_classes="generate-box-interrupt", tooltip="End generation immediately or after completing current batch")
+            self.skip = gr.Button('Skip', elem_id=self.ids.skip, elem_classes="generate-box-skip", tooltip="Stop generation of current batch and continues onto next batch")
+            self.interrupting = gr.Button('Interrupting...', elem_id=self.ids.interrupting, elem_classes="generate-box-interrupting", tooltip="Interrupting generation...")
+            self.submit = gr.Button('Generate', elem_id=self.ids.generate, variant='primary', tooltip="Right click generate forever menu")
 
             def interrupt_function():
                 if not shared.state.stopping_generation and shared.state.job_count > 1 and shared.opts.interrupt_after_current:
@@ -122,25 +123,25 @@ class Toprow:
             self.interrupting.click(fn=interrupt_function)
 
     def create_tools_row(self):
-        with gr.Row(elem_id=f"{self.id_part}_tools"):
+        with gr.Row(elem_id=self.ids.tools):
             self.paste = ToolButton(value=paste_symbol, elem_id="paste", tooltip="Read generation parameters from prompt or last generation if prompt is empty into user interface.")
-            self.clear_prompt_button = ToolButton(value=clear_prompt_symbol, elem_id=f"{self.id_part}_clear_prompt", tooltip="Clear prompt")
-            self.apply_styles = ToolButton(value=ui_prompt_styles.styles_materialize_symbol, elem_id=f"{self.id_part}_style_apply", tooltip="Apply all selected styles to prompts.")
+            self.clear_prompt_button = ToolButton(value=clear_prompt_symbol, elem_id=self.ids.clear_prompt, tooltip="Clear prompt")
+            self.apply_styles = ToolButton(value=ui_prompt_styles.styles_materialize_symbol, elem_id=self.ids.style_apply, tooltip="Apply all selected styles to prompts.")
 
             if self.id_part == "txt2img":
-                self.prompt_history_button = ToolButton(value=prompt_history_symbol, elem_id="txt2img_prompt_history", tooltip="Open recent prompt history")
-                self.prompt_analyze_button = ToolButton(value="🔍", elem_id="txt2img_prompt_analyze", tooltip="Analyze and optimize the current prompt")
+                self.prompt_history_button = ToolButton(value=prompt_history_symbol, elem_id=self.ids.prompt_history, tooltip="Open recent prompt history")
+                self.prompt_analyze_button = ToolButton(value="🔍", elem_id=self.ids.prompt_analyze, tooltip="Analyze and optimize the current prompt")
 
             if self.is_img2img:
                 self.button_interrogate = ToolButton('📎', tooltip='Interrogate CLIP - use CLIP neural network to create a text describing the image, and put it into the prompt field', elem_id="interrogate")
                 self.button_deepbooru = ToolButton('📦', tooltip='Interrogate DeepBooru - use DeepBooru neural network to create a text describing the image, and put it into the prompt field', elem_id="deepbooru")
 
-            self.restore_progress_button = ToolButton(value=restore_progress_symbol, elem_id=f"{self.id_part}_restore_progress", visible=False, tooltip="Restore progress")
+            self.restore_progress_button = ToolButton(value=restore_progress_symbol, elem_id=self.ids.restore_progress, visible=False, tooltip="Restore progress")
 
-            self.token_counter = gr.HTML(value="<span>0/75</span>", elem_id=f"{self.id_part}_token_counter", elem_classes=["token-counter"], visible=False)
-            self.token_button = gr.Button(visible=False, elem_id=f"{self.id_part}_token_button")
-            self.negative_token_counter = gr.HTML(value="<span>0/75</span>", elem_id=f"{self.id_part}_negative_token_counter", elem_classes=["token-counter"], visible=False)
-            self.negative_token_button = gr.Button(visible=False, elem_id=f"{self.id_part}_negative_token_button")
+            self.token_counter = gr.HTML(value="<span>0/75</span>", elem_id=self.ids.token_counter, elem_classes=["token-counter"], visible=False)
+            self.token_button = gr.Button(visible=False, elem_id=self.ids.token_button)
+            self.negative_token_counter = gr.HTML(value="<span>0/75</span>", elem_id=self.ids.negative_token_counter, elem_classes=["token-counter"], visible=False)
+            self.negative_token_button = gr.Button(visible=False, elem_id=self.ids.negative_token_button)
 
             self.clear_prompt_button.click(
                 fn=lambda *x: x,
@@ -153,7 +154,7 @@ class Toprow:
             ui_prompt_history.create_prompt_history_ui(self.prompt_history_button)
 
         if self.prompt_analyze_button is not None:
-            ui_prompt_analyzer.create_prompt_analyzer_ui(self.prompt_analyze_button, self.prompt)
+            ui_prompt_analyzer.create_prompt_analyzer_ui(self.prompt_analyze_button, self.prompt, self.negative_prompt)
 
     def create_styles_ui(self):
         self.ui_styles = ui_prompt_styles.UiPromptStyles(self.id_part, self.prompt, self.negative_prompt)

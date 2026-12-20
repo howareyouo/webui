@@ -2,7 +2,7 @@
 
 import gradio as gr
 
-from modules import processing, scripts, sd_samplers, sd_schedulers, shared, ui_generation_tab, ui_js, ui_prompt_tokens
+from modules import processing, scripts, sd_samplers, sd_schedulers, shared, ui_generation_tab, ui_ids, ui_js, ui_prompt_tokens
 import modules.ui_paste_params as parameters_copypaste
 from modules.call_queue import wrap_gradio_gpu_call
 from modules.shared import opts
@@ -31,8 +31,9 @@ def build_txt2img_category(tab, category):
     if category == "dimensions":
         with FormRow():
             with gr.Column(elem_id="txt2img_column_size", scale=4):
-                width = gr.Slider(minimum=64, maximum=1024, step=8, label="Width", value=512, elem_id="txt2img_width")
-                height = gr.Slider(minimum=64, maximum=1024, step=8, label="Height", value=512, elem_id="txt2img_height")
+                txt2img_ids = ui_ids.tab("txt2img")
+                width = gr.Slider(minimum=64, maximum=1024, step=8, label="Width", value=512, elem_id=txt2img_ids.width)
+                height = gr.Slider(minimum=64, maximum=1024, step=8, label="Height", value=512, elem_id=txt2img_ids.height)
                 comps.update(width=width, height=height)
 
             with gr.Column(elem_id="txt2img_dimensions_row", scale=1, elem_classes="dimensions-tools"):

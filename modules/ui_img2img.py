@@ -3,7 +3,7 @@
 import gradio as gr
 import numpy as np
 
-from modules import scripts, shared, ui_generation_tab, ui_js, ui_prompt_tokens
+from modules import scripts, shared, ui_generation_tab, ui_ids, ui_js, ui_prompt_tokens
 import modules.ui_paste_params as parameters_copypaste
 from modules.call_queue import wrap_gradio_gpu_call
 from modules.shared import opts
@@ -43,7 +43,7 @@ def build_img2img_category(tab, category):
                     button = gr.Button(title)
                     copy_image_buttons.append((button, name, elem))
 
-        with gr.Tabs(elem_id="mode_img2img"):
+        with gr.Tabs(elem_id=ui_ids.tab("img2img").img2img_mode):
             img2img_selected_tab = gr.Number(value=0, visible=False)
 
             with gr.TabItem('img2img', id='img2img', elem_id="img2img_img2img_tab") as tab_img2img:
@@ -156,8 +156,9 @@ def build_img2img_category(tab, category):
                     with gr.Tab(label="Resize to", id="to", elem_id="img2img_tab_resize_to") as tab_scale_to:
                         with FormRow():
                             with gr.Column(elem_id="img2img_column_size", scale=4):
-                                width = gr.Slider(minimum=64, maximum=2048, step=8, label="Width", value=512, elem_id="img2img_width")
-                                height = gr.Slider(minimum=64, maximum=2048, step=8, label="Height", value=512, elem_id="img2img_height")
+                                img2img_ids = ui_ids.tab("img2img")
+                                width = gr.Slider(minimum=64, maximum=2048, step=8, label="Width", value=512, elem_id=img2img_ids.width)
+                                height = gr.Slider(minimum=64, maximum=2048, step=8, label="Height", value=512, elem_id=img2img_ids.height)
                             with gr.Column(elem_id="img2img_dimensions_row", scale=1, elem_classes="dimensions-tools"):
                                 res_switch_btn = ToolButton(value=switch_values_symbol, elem_id="img2img_res_switch_btn", tooltip="Switch width/height")
                                 detect_image_size_btn = ToolButton(value=detect_image_size_symbol, elem_id="img2img_detect_image_size_btn", tooltip="Auto detect size from img2img")
@@ -168,7 +169,7 @@ def build_img2img_category(tab, category):
                         with FormRow():
                             scale_by_html = FormHTML(resize_from_to_html(0, 0, 0.0), elem_id="img2img_scale_resolution_preview")
                             gr.Slider(label="Unused", elem_id="img2img_unused_scale_by_slider")
-                            button_update_resize_to = gr.Button(visible=False, elem_id="img2img_update_resize_to")
+                            button_update_resize_to = gr.Button(visible=False, elem_id=ui_ids.tab("img2img").update_resize_to)
 
                     on_change_args = dict(
                         fn=resize_from_to_html,

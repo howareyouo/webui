@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 import gradio as gr
 
-from modules import errors
+from modules import errors, option_reactions
 from modules.shared_cmd_options import cmd_opts
 from modules.paths_internal import script_path
 
@@ -167,9 +167,11 @@ class Options:
         except RuntimeError:
             return False
 
-        if run_callbacks and option.onchange is not None:
+        if run_callbacks:
             try:
-                option.onchange()
+                option_reactions.dispatch(key)
+                if option.onchange is not None:
+                    option.onchange()
             except Exception as e:
                 errors.display(e, f"changing setting {key} to {value}")
                 setattr(self, key, oldval)
@@ -239,8 +241,12 @@ class Options:
             print(f"The program is likely to not work with bad settings.\nSettings file: {filename}\nEither fix the file, or delete it and restart.", file=sys.stderr)
 
     def onchange(self, key, func, call=True):
-        item = self.data_labels.get(key)
-        item.onchange = func
+        """Registers a reaction for `key`; compatibility facade over modules/option_reactions.py.
+
+        Reactions accumulate in registration order instead of overwriting the
+        OptionInfo.onchange slot, which is still honoured by Options.set.
+        """
+        option_reactions.register(key, func)
 
         if call:
             func()

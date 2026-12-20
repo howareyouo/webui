@@ -1,7 +1,7 @@
 function setupExtraNetworksForTab(tabname) {
-    let tabnav = $(`#${tabname}_extra_tabs > .tab-nav`)
+    let tabnav = $(`#${uiIds.tab(tabname).extra_tabs} > .tab-nav`)
 
-    $$(`#${tabname}_extra_tabs .extra-page`).forEach(function (page) {
+    $$(`#${uiIds.tab(tabname).extra_tabs} .extra-page`).forEach(function (page) {
         let search = $(`#${page.id}_search`)
         let sort_mod = $(`#${page.id}_sort`)
         let sort_dir = $(`#${page.id}_sort_dir`)
@@ -59,15 +59,16 @@ function setupExtraNetworksForTab(tabname) {
         }
     })
 
-    promptTextarea.register(tabname, tabname + "_prompt")
-    promptTextarea.register(tabname, tabname + "_neg_prompt")
+    let tabIds = uiIds.tab(tabname)
+    promptTextarea.register(tabname, tabIds.prompt)
+    promptTextarea.register(tabname, tabIds.neg_prompt)
 }
 
 function extraNetworksMovePromptToTab(tabname, id, showPrompt, showNegativePrompt) {
     if (!$('.toprow-compact-tools')) return; // only applicable for compact prompt layout
 
-    let promptContainer = _(tabname + '_prompt_container')
-    let prompt = _(tabname + '_prompt_row')
+    let promptContainer = _(uiIds.tab(tabname).prompt_container)
+    let prompt = _(uiIds.tab(tabname).prompt_row)
     let negPrompt = _(tabname + '_neg_prompt_row')
     let elem = id ? _(id) : null
 
@@ -90,7 +91,7 @@ function extraNetworksMovePromptToTab(tabname, id, showPrompt, showNegativePromp
 
 
 function extraNetworksShowControlsForPage(tabname, tabname_full) {
-    $$(`#${tabname}_extra_tabs > .tab-nav .extra-network-control`).forEach(function (el) {
+    $$(`#${uiIds.tab(tabname).extra_tabs} > .tab-nav .extra-network-control`).forEach(function (el) {
         el.hidden = el.role != tabname_full
     })
 }
@@ -122,12 +123,12 @@ let extraNetworksApplyFilter = {};
 let extraNetworksApplySort = {};
 
 function cardClicked(tabname, textToAdd, textToAddNegative, allowNegativePrompt) {
-    let textarea = allowNegativePrompt ? promptTextarea.active(tabname) : $(`#${tabname}_prompt textarea`)
+    let textarea = allowNegativePrompt ? promptTextarea.active(tabname) : $(`#${uiIds.tab(tabname).prompt} textarea`)
     if (textarea.start != textarea.end) {
         promptTextarea.replaceSelection(textarea, textToAdd)
     } else if (textToAddNegative) {
         promptTextarea.insert(textToAdd, textarea)
-        promptTextarea.insert(textToAddNegative, $(`#${tabname}_neg_prompt textarea`), true)
+        promptTextarea.insert(textToAddNegative, $(`#${uiIds.tab(tabname).neg_prompt} textarea`), true)
     } else {
         promptTextarea.insert(textToAdd, textarea)
     }

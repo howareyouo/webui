@@ -8,11 +8,12 @@ from modules import prompt_history, ui_js
 def render_history(entries):
     if entries:
         items = []
-        for index, entry in enumerate(entries, 1):
+        for display_index, entry in enumerate(entries, 1):
             if isinstance(entry, str):
                 entry = {"prompt": entry, "negative_prompt": ""}
             prompt = entry.get("prompt") or ""
             negative_prompt = entry.get("negative_prompt") or ""
+            pinned = bool(entry.get("pinned"))
 
             negative_html = ""
             if negative_prompt.strip():
@@ -23,13 +24,20 @@ def render_history(entries):
                     '</span>'
                 )
 
+            pin_icon = "●" if pinned else "○"
+            item_class = "prompt-history-item pinned" if pinned else "prompt-history-item"
+            pin_title = "Unpin" if pinned else "Pin"
+
             items.append(
-                '<button type="button" class="prompt-history-item" title="Double-click to use this prompt">'
-                f'<span class="prompt-history-index">{index}</span>'
+                f'<button type="button" class="{item_class}" title="Double-click to use this prompt">'
+                f'<span class="prompt-history-index">{display_index}</span>'
                 '<span class="prompt-history-body">'
                 f'<span class="prompt-history-text">{html.escape(prompt)}</span>'
                 f'{negative_html}'
                 '</span>'
+                f'<button type="button" class="prompt-history-pin" data-index="{display_index - 1}" title="{pin_title}">'
+                f'<span class="prompt-history-pin-icon">{pin_icon}</span></button>'
+                f'<button type="button" class="prompt-history-delete" data-index="{display_index - 1}" title="Delete">×</button>'
                 '</button>'
             )
         body = f'<div class="prompt-history-list">{"".join(items)}</div>'
@@ -55,11 +63,39 @@ def show_history():
     return gr.update(value=render_history(entries)), gr.update(visible=True)
 
 
+def delete_history_item(index: int):
+    prompt_history.delete_prompt(index)
+    return render_history(prompt_history.get_recent_entries())
+
+
+def toggle_pin_history_item(index: int):
+    prompt_history.toggle_pin(index)
+    return render_history(prompt_history.get_recent_entries())
+
+
 def create_prompt_history_ui(button):
     with gr.Box(elem_id="txt2img_prompt_history_dialog", elem_classes="popup-dialog prompt-history-dialog") as dialog:
         history_content = gr.HTML(elem_id="txt2img_prompt_history_content", value=render_history(prompt_history.get_recent_entries()))
 
     dialog.visible = False
+
+    delete_index_input = gr.Number(visible=False, elem_id="prompt_history_delete_index")
+    delete_trigger = gr.Button("delete", visible=False, elem_id="prompt_history_delete_btn")
+    delete_trigger.click(
+        fn=delete_history_item,
+        inputs=[delete_index_input],
+        outputs=[history_content],
+        api_name="prompt_history_delete",
+    )
+
+    pin_index_input = gr.Number(visible=False, elem_id="prompt_history_pin_index")
+    pin_trigger = gr.Button("pin", visible=False, elem_id="prompt_history_pin_btn")
+    pin_trigger.click(
+        fn=toggle_pin_history_item,
+        inputs=[pin_index_input],
+        outputs=[history_content],
+        api_name="prompt_history_pin",
+    )
 
     button.click(
         fn=show_history,

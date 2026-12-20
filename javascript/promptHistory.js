@@ -1,9 +1,53 @@
-document.addEventListener('click', function (event) {
+document.addEventListener('click', async function (event) {
     const target = event.target instanceof Element ? event.target : event.target.parentElement;
     if (!target) return;
 
     if (target.closest('.prompt-history-close')) {
         closePopup();
+        return;
+    }
+
+    const pinBtn = target.closest('.prompt-history-pin');
+    if (pinBtn) {
+        event.stopPropagation();
+        event.preventDefault();
+        const index = parseInt(pinBtn.dataset.index, 10);
+        try {
+            const response = await fetch('/run/prompt_history_pin', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ data: [index] }),
+            });
+            const result = await response.json();
+            const contentEl = document.querySelector('#txt2img_prompt_history_content');
+            if (contentEl && result && result.data) {
+                contentEl.innerHTML = result.data[0];
+            }
+        } catch (e) {
+            console.error('Failed to pin prompt history item:', e);
+        }
+        return;
+    }
+
+    const deleteBtn = target.closest('.prompt-history-delete');
+    if (deleteBtn) {
+        event.stopPropagation();
+        event.preventDefault();
+        const index = parseInt(deleteBtn.dataset.index, 10);
+        try {
+            const response = await fetch('/run/prompt_history_delete', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ data: [index] }),
+            });
+            const result = await response.json();
+            const contentEl = document.querySelector('#txt2img_prompt_history_content');
+            if (contentEl && result && result.data) {
+                contentEl.innerHTML = result.data[0];
+            }
+        } catch (e) {
+            console.error('Failed to delete prompt history item:', e);
+        }
         return;
     }
 
@@ -14,7 +58,7 @@ document.addEventListener('click', function (event) {
         selected.classList.remove('selected');
     });
     item.classList.add('selected');
-});
+}, true); // capture phase: fires before global-popup-inner's stopPropagation
 
 document.addEventListener('dblclick', function (event) {
     const target = event.target instanceof Element ? event.target : event.target.parentElement;

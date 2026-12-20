@@ -15,9 +15,11 @@ _loaded = False
 def _normalize_entry(item):
     if isinstance(item, str):
         prompt, negative_prompt = item, ""
+        pinned = False
     elif isinstance(item, dict):
         prompt = item.get("prompt") or ""
         negative_prompt = item.get("negative_prompt") or ""
+        pinned = bool(item.get("pinned", False))
     else:
         return None
 
@@ -26,7 +28,10 @@ def _normalize_entry(item):
     if not prompt.strip() and not negative_prompt.strip():
         return None
 
-    return {"prompt": prompt, "negative_prompt": negative_prompt}
+    entry = {"prompt": prompt, "negative_prompt": negative_prompt}
+    if pinned:
+        entry["pinned"] = True
+    return entry
 
 
 def _load():
@@ -52,7 +57,7 @@ def _load():
             continue
         _entries.append(entry)
 
-    del _entries[MAX_HISTORY:]
+    _trim()
 
 
 def _save():
@@ -64,6 +69,16 @@ def _save():
         pass
 
 
+def _trim():
+    while len(_entries) > MAX_HISTORY:
+        for i in range(len(_entries) - 1, -1, -1):
+            if not _entries[i].get("pinned"):
+                _entries.pop(i)
+                break
+        else:
+            break
+
+
 def add_prompt(prompt, negative_prompt=""):
     entry = _normalize_entry({"prompt": prompt, "negative_prompt": negative_prompt})
     if entry is None:
@@ -72,9 +87,13 @@ def add_prompt(prompt, negative_prompt=""):
     with _lock:
         _load()
 
-        _entries[:] = [existing for existing in _entries if existing["prompt"] != entry["prompt"]]
+        existing = next((e for e in _entries if e["prompt"] == entry["prompt"]), None)
+        if existing is not None and existing.get("pinned"):
+            entry["pinned"] = True
+
+        _entries[:] = [e for e in _entries if e["prompt"] != entry["prompt"]]
         _entries.insert(0, entry)
-        del _entries[MAX_HISTORY:]
+        _trim()
         _save()
 
 
@@ -86,3 +105,21 @@ def get_recent_entries() -> list[dict]:
 
 def get_recent_prompts() -> list[str]:
     return [entry["prompt"] for entry in get_recent_entries()]
+
+
+def delete_prompt(index: int):
+    index = int(index)
+    with _lock:
+        _load()
+        if 0 <= index < len(_entries):
+            _entries.pop(index)
+            _save()
+
+
+def toggle_pin(index: int):
+    index = int(index)
+    with _lock:
+        _load()
+        if 0 <= index < len(_entries):
+            _entries[index]["pinned"] = not _entries[index].get("pinned", False)
+            _save()

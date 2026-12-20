@@ -1149,6 +1149,65 @@ div.block.gradio-box.popup-dialog > div:last-child, .popup-dialog > div:last-chi
     outline-offset: 2px;
 }
 
+.prompt-history-pin {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+    color: var(--input-placeholder-color);
+    font-size: 1.1rem;
+    line-height: 1;
+    background: transparent;
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+    opacity: .5;
+    transition: background .15s ease, opacity .15s ease, color .15s ease;
+}
+
+.prompt-history-pin:hover {
+    background: var(--background-fill-primary);
+    opacity: 1;
+    color: var(--body-text-color);
+}
+
+.prompt-history-item.pinned .prompt-history-pin {
+    color: var(--primary-500);
+    opacity: 1;
+}
+
+.prompt-history-item.pinned {
+    border-color: var(--primary-500);
+}
+
+.prompt-history-delete {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+    color: var(--input-placeholder-color);
+    font-size: 1.15rem;
+    line-height: 1;
+    background: transparent;
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+    opacity: .6;
+    transition: background .15s ease, opacity .15s ease;
+}
+
+.prompt-history-delete:hover {
+    background: var(--background-fill-primary);
+    opacity: 1;
+    color: var(--body-text-color);
+}
+
 .prompt-history-index {
     display: inline-flex;
     flex: 0 0 auto;

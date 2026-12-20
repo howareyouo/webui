@@ -8,6 +8,10 @@ the first run produces a usable file:
   `krystal_jung_v15`, trained with this recipe, produces natural realistic faces on 4 base models and
   3 seeds, better than `krystal_jung_mv4` trained on darkphoenix (the latter is clearly stylized under the
   same parameters). New people use native base + this style by default.
+  **Identity caveat (measured 2026-12-21)**: an ArcFace check on the five variants showed `v15` has the
+  weakest likeness to the source set (mean 0.147 cosine to the dataset centroid vs 0.389 for `v10d400`);
+  the same 24/4/150 recipe with `--lr 0.005` (`krystal_jung_lr005`) is the better default at the same
+  ~7 min cost, and `v10d400` is the strongest-likeness option (details in "Parameter variants").
 - **Training acceleration (measured 2026-12-20, on by default)**: xformers + SDP + channels_last +
   torch.compile UNet, ~3.4 s/step (baseline 11.4 s/step, 150 steps ~7–8 min end-to-end); before training it detects
   7860/7861 and asks you to close a running UI first (waits up to 120 seconds).
@@ -88,7 +92,7 @@ Reusable conclusions from these top-voted profiles:
   130-step version looks older — short training must keep intermediate checkpoints (locally saved every
   15–25 steps) and compare each one.
 
-## Default recipe: celebrity-style multi-vector short training (validated as v15)
+## Default recipe: celebrity-style multi-vector short training (validated as v15; use `--lr 0.005` per identity check)
 
 ### Measured 2026-12-20: `krystal_jung_mv4` (darkphoenix version, kept as alternative)
 
@@ -117,7 +121,7 @@ venv/Scripts/python.exe -u tools/train_embedding.py \
 | Validation | User feedback: better than the `krystal_jung` single-vector baseline |
 | Usage tip | Start prompt weight at `0.5–0.8`; 1.0 easily looks over-retouched/heavy makeup |
 
-### Measured 2026-12-20: `krystal_jung_v15` (native base version, currently recommended)
+### Measured 2026-12-20: `krystal_jung_v15` (native base version; superseded by `lr005` on identity, see Parameter variants)
 
 Same dataset (24 images from `train/krystal_jung_mv4`) and exactly the same parameters as mv4, only `--ckpt`
 switched to the official `models/Stable-diffusion/v1-5-pruned-emaonly.safetensors`:
@@ -184,11 +188,29 @@ exit 0; each keeps 25-step checkpoints under `textual_inversion/<name>/2026-12-2
 - Comparison sheets (5 versions × 3 weights × 2 seeds, 512×512, 28 steps Euler a):
   `tmp/ti_samples/variants/variants_sheet_s1234.jpg` and `variants_sheet_s42.jpg`; single images in
   `tmp/ti_samples/variants/`.
-- `v15` remains the default recommendation: it is the most consistent natural result across seeds/weights;
-  pick one of the variants only when the user asks for a specific trade-off (stronger identity → `v8` /
-  `lr005` / `v10d400`, smoother/idol look → `d300`).
+- **Identity measurement (2026-12-21, ArcFace `buffalo_s`, cosine to the 24-image source centroid;
+  source images sit at 0.687, same-identity generated faces typically ≥ 0.40)**: the visual ranking
+  and the identity ranking disagree. `v15` looked natural but is the weakest likeness; `v10d400`
+  at weight 0.8–1.0 is the only variant that repeatedly crosses the same-identity range.
+
+| Version | Mean (all weights/seeds) | w0.6 | w0.8 | w1.0 | Self-consistency |
+| --- | --- | --- | --- | --- | --- |
+| `krystal_jung_v15` | 0.147 | 0.057 | 0.096 | 0.288 | 0.790 |
+| `krystal_jung_d300` | 0.225 | 0.143 | 0.215 | 0.317 | 0.829 |
+| `krystal_jung_v8` | 0.277 | 0.218 | 0.228 | 0.385 | 0.792 |
+| `krystal_jung_lr005` | 0.335 | 0.203 | 0.359 | 0.443 | 0.846 |
+| `krystal_jung_v10d400` | 0.389 | 0.214 | 0.450 | 0.501 | 0.790 |
+
+- Recommendation: `lr005` is the default replacement for `v15` (same 24/4/150 recipe with `--lr 0.005`,
+  6.8 min, most self-consistent); `v10d400` at weight 0.8 gives the strongest likeness with natural
+  results (weight 1.0 over-ages); `d300` is smooth/stable but weak likeness; `v8` needs weight 1.0 to
+  become recognizable and then looks heavier; `v15` is natural but too generic.
 - Multi-vector versions (`v8`, `v10d400`) respond more strongly to prompt weight: compare at 0.6–0.8 first;
   weight 1.0 is usually over-makeup/over-aged.
+- Evaluation pitfall: judging only by "which looks most natural" favors under-trained embeddings; run the
+  ArcFace-to-source-centroid check (`insightface` `buffalo_s` is already installed; pad generated images
+  with `cv2.copyMakeBorder(..., BORDER_REFLECT)` before detection, close-up faces fail detection without it)
+  before ranking variants.
 - For a multi-version comparison, generate one fixed-seed grid in a single booted process (`--sample` per
   prompt is fine too), then tile images with labels and inspect via `ReadMediaFile`; avoid comparing single
   lucky images.

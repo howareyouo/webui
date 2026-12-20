@@ -78,3 +78,37 @@ def test_loads_legacy_string_history(tmp_path, monkeypatch):
         {"prompt": "legacy prompt", "negative_prompt": ""}
     ]
     assert prompt_history.get_recent_prompts() == ["legacy prompt"]
+
+
+def test_pinned_entries_survive_trim():
+    prompt_history.add_prompt("pinned one")
+    prompt_history.toggle_pin(0)
+    for i in range(25):
+        prompt_history.add_prompt(f"prompt {i}")
+
+    prompts = prompt_history.get_recent_prompts()
+    assert "pinned one" in prompts
+    assert len(prompts) == 20
+    assert prompts[0] == "prompt 24"
+
+
+def test_unpin_removes_pinned_key():
+    prompt_history.add_prompt("p")
+    assert prompt_history.get_recent_entries()[0] == {"prompt": "p", "negative_prompt": ""}
+
+    prompt_history.toggle_pin(0)
+    assert prompt_history.get_recent_entries()[0] == {"prompt": "p", "negative_prompt": "", "pinned": True}
+
+    prompt_history.toggle_pin(0)
+    assert prompt_history.get_recent_entries()[0] == {"prompt": "p", "negative_prompt": ""}
+
+
+def test_pin_persists_for_same_prompt():
+    prompt_history.add_prompt("same")
+    prompt_history.toggle_pin(0)
+    prompt_history.add_prompt("other")
+    prompt_history.add_prompt("same")
+
+    entries = prompt_history.get_recent_entries()
+    assert entries[0] == {"prompt": "same", "negative_prompt": "", "pinned": True}
+    assert entries[1]["prompt"] == "other"

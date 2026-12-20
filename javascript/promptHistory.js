@@ -64,6 +64,8 @@ document.addEventListener('dblclick', function (event) {
     const target = event.target instanceof Element ? event.target : event.target.parentElement;
     if (!target) return;
 
+    if (target.closest('.prompt-history-pin') || target.closest('.prompt-history-delete')) return;
+
     const item = target.closest('.prompt-history-item');
     if (!item) return;
 

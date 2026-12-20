@@ -121,5 +121,8 @@ def toggle_pin(index: int):
     with _lock:
         _load()
         if 0 <= index < len(_entries):
-            _entries[index]["pinned"] = not _entries[index].get("pinned", False)
+            if _entries[index].get("pinned"):
+                _entries[index].pop("pinned", None)
+            else:
+                _entries[index]["pinned"] = True
             _save()

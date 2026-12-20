@@ -2,7 +2,7 @@ import html
 
 import gradio as gr
 
-from modules import prompt_history, ui_js
+from modules import prompt_history, svg_icons, ui_js
 
 
 def render_history(entries):
@@ -24,9 +24,9 @@ def render_history(entries):
                     '</span>'
                 )
 
-            pin_icon = "●" if pinned else "○"
             item_class = "prompt-history-item pinned" if pinned else "prompt-history-item"
             pin_title = "Unpin" if pinned else "Pin"
+            pin_icon = svg_icons.get("pin")
 
             items.append(
                 f'<button type="button" class="{item_class}" title="Double-click to use this prompt">'
@@ -37,7 +37,7 @@ def render_history(entries):
                 '</span>'
                 f'<button type="button" class="prompt-history-pin" data-index="{display_index - 1}" title="{pin_title}">'
                 f'<span class="prompt-history-pin-icon">{pin_icon}</span></button>'
-                f'<button type="button" class="prompt-history-delete" data-index="{display_index - 1}" title="Delete">×</button>'
+                f'<button type="button" class="prompt-history-delete" data-index="{display_index - 1}" title="Delete">{svg_icons.get("delete")}</button>'
                 '</button>'
             )
         body = f'<div class="prompt-history-list">{"".join(items)}</div>'
@@ -51,7 +51,7 @@ def render_history(entries):
         '<div class="prompt-history-title">Recent prompts</div>'
         '<div class="prompt-history-subtitle">Last 20 txt2img prompts, deduplicated, newest first. Double-click a prompt to use its prompt and negative prompt.</div>'
         '</div>'
-        '<button type="button" class="prompt-history-close" title="Close">×</button>'
+        f'<button type="button" class="prompt-history-close" title="Close">{svg_icons.get("close")}</button>'
         '</div>'
         f'{body}'
         '</div>'

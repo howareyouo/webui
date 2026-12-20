@@ -13,7 +13,7 @@ def javascript_html():
     # Ensure localization is in `window` before scripts
     head = f'<script type="text/javascript">{localization.localization_js(shared.opts.localization)}</script>\n'
 
-    script_js = os.path.join(script_path, "script.js")
+    script_js = os.path.join(script_path, "html", "script.js")
     head += f'<script type="text/javascript" src="{webpath(script_js)}"></script>\n'
 
     for script in scripts.list_scripts("javascript", ".js"):
@@ -33,6 +33,10 @@ def css_html():
 
     def stylesheet(fn):
         return f'<link rel="stylesheet" property="stylesheet" href="{webpath(fn)}">'
+
+    main_css = os.path.join(script_path, "html", "style.css")
+    if os.path.isfile(main_css):
+        head += stylesheet(main_css)
 
     for cssfile in scripts.list_files_with_name("style.css"):
         head += stylesheet(cssfile)

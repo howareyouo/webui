@@ -178,6 +178,47 @@ button.custom-button,
     font-size: 1.45em;
 }
 
+.gradio-button.tool.svg-icon::before {
+    content: "";
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    background-color: currentColor;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-position: center;
+    -webkit-mask-size: contain;
+    mask-size: contain;
+}
+
+.gradio-button.tool.svg-icon-random::before { -webkit-mask-image: url('./file=html/svg-icons/random.svg'); mask-image: url('./file=html/svg-icons/random.svg'); }
+.gradio-button.tool.svg-icon-reuse::before { -webkit-mask-image: url('./file=html/svg-icons/reuse.svg'); mask-image: url('./file=html/svg-icons/reuse.svg'); }
+.gradio-button.tool.svg-icon-paste::before { -webkit-mask-image: url('./file=html/svg-icons/paste.svg'); mask-image: url('./file=html/svg-icons/paste.svg'); }
+.gradio-button.tool.svg-icon-refresh::before { -webkit-mask-image: url('./file=html/svg-icons/refresh.svg'); mask-image: url('./file=html/svg-icons/refresh.svg'); }
+.gradio-button.tool.svg-icon-save::before { -webkit-mask-image: url('./file=html/svg-icons/save.svg'); mask-image: url('./file=html/svg-icons/save.svg'); }
+.gradio-button.tool.svg-icon-apply_style::before { -webkit-mask-image: url('./file=html/svg-icons/apply_style.svg'); mask-image: url('./file=html/svg-icons/apply_style.svg'); }
+.gradio-button.tool.svg-icon-clear_prompt::before { -webkit-mask-image: url('./file=html/svg-icons/clear_prompt.svg'); mask-image: url('./file=html/svg-icons/clear_prompt.svg'); }
+.gradio-button.tool.svg-icon-extra_networks::before { -webkit-mask-image: url('./file=html/svg-icons/extra_networks.svg'); mask-image: url('./file=html/svg-icons/extra_networks.svg'); }
+.gradio-button.tool.svg-icon-switch_values::before { -webkit-mask-image: url('./file=html/svg-icons/switch_values.svg'); mask-image: url('./file=html/svg-icons/switch_values.svg'); }
+.gradio-button.tool.svg-icon-restore_progress::before { -webkit-mask-image: url('./file=html/svg-icons/restore_progress.svg'); mask-image: url('./file=html/svg-icons/restore_progress.svg'); }
+.gradio-button.tool.svg-icon-detect_image_size::before { -webkit-mask-image: url('./file=html/svg-icons/detect_image_size.svg'); mask-image: url('./file=html/svg-icons/detect_image_size.svg'); }
+.gradio-button.tool.svg-icon-prompt_history::before { -webkit-mask-image: url('./file=html/svg-icons/prompt_history.svg'); mask-image: url('./file=html/svg-icons/prompt_history.svg'); }
+.gradio-button.tool.svg-icon-edit_styles::before { -webkit-mask-image: url('./file=html/svg-icons/edit_styles.svg'); mask-image: url('./file=html/svg-icons/edit_styles.svg'); }
+.gradio-button.tool.svg-icon-copy::before { -webkit-mask-image: url('./file=html/svg-icons/copy.svg'); mask-image: url('./file=html/svg-icons/copy.svg'); }
+.gradio-button.tool.svg-icon-folder::before { -webkit-mask-image: url('./file=html/svg-icons/folder.svg'); mask-image: url('./file=html/svg-icons/folder.svg'); }
+.gradio-button.tool.svg-icon-save_zip::before { -webkit-mask-image: url('./file=html/svg-icons/save_zip.svg'); mask-image: url('./file=html/svg-icons/save_zip.svg'); }
+.gradio-button.tool.svg-icon-send_to_img2img::before { -webkit-mask-image: url('./file=html/svg-icons/send_to_img2img.svg'); mask-image: url('./file=html/svg-icons/send_to_img2img.svg'); }
+.gradio-button.tool.svg-icon-send_to_inpaint::before { -webkit-mask-image: url('./file=html/svg-icons/send_to_inpaint.svg'); mask-image: url('./file=html/svg-icons/send_to_inpaint.svg'); }
+.gradio-button.tool.svg-icon-upscale::before { -webkit-mask-image: url('./file=html/svg-icons/upscale.svg'); mask-image: url('./file=html/svg-icons/upscale.svg'); }
+.gradio-button.tool.svg-icon-interrogate::before { -webkit-mask-image: url('./file=html/svg-icons/interrogate.svg'); mask-image: url('./file=html/svg-icons/interrogate.svg'); }
+.gradio-button.tool.svg-icon-deepbooru::before { -webkit-mask-image: url('./file=html/svg-icons/deepbooru.svg'); mask-image: url('./file=html/svg-icons/deepbooru.svg'); }
+.gradio-button.tool.svg-icon-fill_values::before { -webkit-mask-image: url('./file=html/svg-icons/fill_values.svg'); mask-image: url('./file=html/svg-icons/fill_values.svg'); }
+.gradio-button.tool.svg-icon-toss_up::before { -webkit-mask-image: url('./file=html/svg-icons/toss_up.svg'); mask-image: url('./file=html/svg-icons/toss_up.svg'); }
+.gradio-button.tool.svg-icon-mirror::before { -webkit-mask-image: url('./file=html/svg-icons/mirror.svg'); mask-image: url('./file=html/svg-icons/mirror.svg'); }
+.gradio-button.tool.svg-icon-camera::before { -webkit-mask-image: url('./file=html/svg-icons/camera.svg'); mask-image: url('./file=html/svg-icons/camera.svg'); }
+.gradio-button.tool.svg-icon-trigger::before { -webkit-mask-image: url('./file=html/svg-icons/trigger.svg'); mask-image: url('./file=html/svg-icons/trigger.svg'); }
+
 button.custom-button {
     border: var(--button-border-width) solid var(--button-secondary-border-color);
     font-size: var(--button-large-text-size);
@@ -1102,6 +1143,11 @@ div.block.gradio-box.popup-dialog > div:last-child, .popup-dialog > div:last-chi
     background: var(--background-fill-primary);
 }
 
+.prompt-history-close svg {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
 .prompt-history-list {
     display: flex;
     flex: 1 1 auto;
@@ -1206,6 +1252,13 @@ div.block.gradio-box.popup-dialog > div:last-child, .popup-dialog > div:last-chi
     background: var(--background-fill-primary);
     opacity: 1;
     color: var(--body-text-color);
+}
+
+.prompt-history-pin svg,
+.prompt-history-delete svg {
+    width: 1.05rem;
+    height: 1.05rem;
+    pointer-events: none;
 }
 
 .prompt-history-index {

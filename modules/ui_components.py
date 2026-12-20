@@ -1,6 +1,6 @@
 import gradio as gr
 
-from modules import ui_js
+from modules import svg_icons, ui_js
 
 
 class FormComponent:
@@ -16,6 +16,14 @@ class ToolButton(FormComponent, gr.Button):
 
     def __init__(self, *args, **kwargs):
         classes = kwargs.pop("elem_classes", [])
+        value = args[0] if args else kwargs.get("value")
+        icon_name = svg_icons.icon_for_symbol(value) if isinstance(value, str) else None
+        if icon_name:
+            if args:
+                args = ("", *args[1:])
+            else:
+                kwargs["value"] = ""
+            classes = [*classes, "svg-icon", f"svg-icon-{icon_name}"]
         super().__init__(*args, elem_classes=["tool", *classes], **kwargs)
 
     def get_block_name(self):

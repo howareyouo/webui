@@ -7,50 +7,6 @@ function set_theme(theme) {
     }
 }
 
-function all_gallery_buttons() {
-    var content = getActiveTabContent();
-    var allGalleryButtons = content ? $$('.gradio-gallery .thumbnails .thumbnail-small', content) : [];
-    var visibleGalleryButtons = [];
-    allGalleryButtons.forEach(function (elem) {
-        if (elem.parentElement.offsetParent) {
-            visibleGalleryButtons.push(elem);
-        }
-    });
-    return visibleGalleryButtons;
-}
-
-function selected_gallery_button(buttons = all_gallery_buttons()) {
-    return buttons.find(elem => elem.classList.contains('selected')) ?? null;
-}
-
-function selected_gallery_index(buttons = all_gallery_buttons()) {
-    return buttons.findIndex(elem => elem.classList.contains('selected'));
-}
-
-function gallery_container_buttons(gallery_container) {
-    return gradioApp().querySelectorAll(`#${gallery_container} .thumbnail-item.thumbnail-small`);
-}
-
-function selected_gallery_index_id(gallery_container) {
-    return Array.from(gallery_container_buttons(gallery_container)).findIndex(elem => elem.classList.contains('selected'));
-}
-
-function extract_image_from_gallery(gallery) {
-    if (gallery.length == 0) {
-        return [null];
-    }
-    if (gallery.length == 1) {
-        return [gallery[0]];
-    }
-
-    var index = selected_gallery_index();
-    if (index < 0 || index >= gallery.length) {
-        // Use the first image in the gallery as the default
-        index = 0;
-    }
-    return [gallery[index]];
-}
-
 window.args_to_array = Array.from; // Compatibility with e.g. extensions that may expect this to be around
 
 function clickTabButton(index) {
@@ -93,11 +49,6 @@ function switch_to_extras() {
     return Array.from(arguments);
 }
 
-function get_tab_index(tabId) {
-    let buttons = _(tabId).querySelector('div').querySelectorAll('button');
-    return Math.max([...buttons].findIndex(button => button.classList.contains('selected')), 0);
-}
-
 function create_tab_index_args(tabId, args) {
     var res = Array.from(args);
     res[0] = get_tab_index(tabId);
@@ -108,20 +59,6 @@ function get_img2img_tab_index() {
     let res = Array.from(arguments);
     res.splice(-2);
     res[0] = get_tab_index('mode_img2img');
-    return res;
-}
-
-function create_submit_args(args) {
-    var res = Array.from(args);
-
-    // As it is currently, txt2img and img2img send back the previous output args (txt2img_gallery, generation_info, html_info) whenever you generate a new image.
-    // This can lead to uploading a huge gallery of previously generated images, which leads to an unnecessary delay between submitting and beginning to generate.
-    // I don't know why gradio is sending outputs along with inputs, but we can prevent sending the image gallery here, which seems to be an issue for some.
-    // If gradio at some point stops sending outputs, this may break something
-    if (Array.isArray(res[res.length - 3])) {
-        res[res.length - 3] = null;
-    }
-
     return res;
 }
 
@@ -143,28 +80,6 @@ function showRestoreProgressButton(tabname, show) {
     var button = _(tabname + "_restore_progress");
     if (!button) return;
     button.style.setProperty('display', show ? 'flex' : 'none', 'important');
-}
-
-// Starts a task for the given tab and returns its task id. When restoreProgress
-// is set, the task id is persisted so generation can be restored after a reload.
-function startTask(tabname, restoreProgress) {
-    showSubmitButtons(tabname, false);
-
-    var id = randomId();
-
-    if (restoreProgress) {
-        localSet(tabname + "_task_id", id);
-    }
-
-    requestProgress(id, _(tabname + '_gallery_container'), _(tabname + '_gallery'), function () {
-        showSubmitButtons(tabname, true);
-        if (restoreProgress) {
-            localRemove(tabname + "_task_id");
-            showRestoreProgressButton(tabname, false);
-        }
-    });
-
-    return id;
 }
 
 function submit() {
@@ -247,12 +162,7 @@ onUiLoaded(function () {
 
 
 function modelmerger() {
-    var id = randomId();
-    requestProgress(id, _('modelmerger_results_panel'), null, function () { });
-
-    var res = create_submit_args(arguments);
-    res[0] = id;
-    return res;
+    return task.run({ container: _('modelmerger_results_panel') }, arguments);
 }
 
 
@@ -265,41 +175,6 @@ function confirm_clear_prompt(prompt, negative_prompt) {
     return ["", ""]
 }
 
-
-var opts = {};
-onAfterUiUpdate(function () {
-    if (Object.keys(opts).length != 0) return;
-
-    var json_elem = _('settings_json');
-    if (json_elem == null) return;
-
-    var textarea = json_elem.querySelector('textarea');
-    var jsdata = textarea.value;
-    opts = JSON.parse(jsdata);
-
-    executeCallbacks(optionsAvailableCallbacks); /*global optionsAvailableCallbacks*/
-    executeCallbacks(optionsChangedCallbacks); /*global optionsChangedCallbacks*/
-
-    var valueProp = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
-
-    Object.defineProperty(textarea, 'value', {
-        set: function (newValue) {
-            var oldValue = valueProp.get.call(textarea);
-            valueProp.set.call(textarea, newValue);
-
-            if (oldValue != newValue) {
-                opts = JSON.parse(textarea.value);
-            }
-
-            executeCallbacks(optionsChangedCallbacks);
-        },
-        get: function () {
-            return valueProp.get.call(textarea);
-        }
-    });
-
-    json_elem.parentElement.style.display = "none";
-});
 
 onOptionsChanged(function () {
     var elem = _('sd_checkpoint_hash');

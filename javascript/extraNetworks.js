@@ -1,44 +1,5 @@
-const trim = s => s.replace(/^ +| +$/g, '')
-
 function setupExtraNetworksForTab(tabname) {
     let tabnav = $(`#${tabname}_extra_tabs > .tab-nav`)
-
-    function formatPrompt(textarea) {
-        let text = textarea.value.trim()
-        let endComma = text.endsWith(',')
-        text = text
-            .replaceAll(/ {2,}/g, ' ')
-            .replaceAll(/[, ]*:\s*/g, ':')
-            .replaceAll(/([(<])[, ]+/g, '$1')
-            .replaceAll(/[, ]+([>)])/g, '$1')
-            .split('\n')
-            .map(s => s
-                .split(',')
-                .map(trim)
-                .filter(Boolean)
-                .join(', ')
-            ).join(',\n')
-        if (endComma) {
-            text += ', '
-        }
-        textarea.value = text
-    }
-
-    function registerPrompt(tabname, id) {
-        let textarea = $(`#${id} textarea`)
-        if (!activePromptTextarea[tabname]) {
-            activePromptTextarea[tabname] = textarea
-        }
-        textarea.on('focus', function () {
-            activePromptTextarea[tabname] = textarea
-        })
-        textarea.on('blur', () => {
-            textarea.start = textarea.selectionStart
-            textarea.end = textarea.selectionEnd
-            formatPrompt(textarea)
-            updateInput(textarea)
-        })
-    }
 
     $$(`#${tabname}_extra_tabs .extra-page`).forEach(function (page) {
         let search = $(`#${page.id}_search`)
@@ -98,8 +59,8 @@ function setupExtraNetworksForTab(tabname) {
         }
     })
 
-    registerPrompt(tabname, tabname + "_prompt")
-    registerPrompt(tabname, tabname + "_neg_prompt")
+    promptTextarea.register(tabname, tabname + "_prompt")
+    promptTextarea.register(tabname, tabname + "_neg_prompt")
 }
 
 function extraNetworksMovePromptToTab(tabname, id, showPrompt, showNegativePrompt) {
@@ -159,81 +120,16 @@ function applyExtraNetworkSort(tabname_full) {
 
 let extraNetworksApplyFilter = {};
 let extraNetworksApplySort = {};
-let activePromptTextarea = {};
-
-let re_extranet = /<([^:^>]+:[^:]+):[\d.]+>(.*)/
-let re_extranet_g = /<([^:^>]+:[^:]+):[\d.]+>/g
-
-let re_extranet_neg = /\(([^:^>]+:[\d.]+)\)/
-let re_extranet_g_neg = /\(([^:^>]+:[\d.]+)\)/g
-
-// Card/file names may contain regex metacharacters, so escape before
-// building a RegExp out of them.
-const escapeRegExp = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
-function tryToRemoveExtraNetworkFromPrompt(textarea, text, isNeg) {
-    let m = text.match(isNeg ? re_extranet_neg : re_extranet)
-    let extraTextSep = opts.extra_networks_add_text_separator
-    let replaced = false
-    let newValue
-    if (m) {
-        let extraTextAfterNet = m[2]
-        let partToSearch = m[1]
-        let foundPos = -1
-        newValue = textarea.value.replaceAll(isNeg ? re_extranet_g_neg : re_extranet_g, function (found, net, pos) {
-            m = found.match(isNeg ? re_extranet_neg : re_extranet)
-            if (m[1] == partToSearch) {
-                replaced = true
-                foundPos = pos
-                return ""
-            }
-            return found
-        })
-        if (foundPos >= 0) {
-            if (extraTextAfterNet && newValue.slice(foundPos, foundPos + extraTextAfterNet.length) == extraTextAfterNet) {
-                newValue = newValue.slice(0, foundPos) + newValue.slice(foundPos + extraTextAfterNet.length);
-            }
-            if (newValue.slice(foundPos - extraTextSep.length, foundPos) == extraTextSep) {
-                newValue = newValue.slice(0, foundPos - extraTextSep.length) + newValue.slice(foundPos);
-            }
-        }
-    } else {
-        newValue = textarea.value.replaceAll(new RegExp(`((?:${escapeRegExp(extraTextSep)})?${escapeRegExp(text)})`, "g"), "");
-        replaced = (newValue != textarea.value)
-    }
-
-    if (replaced) {
-        textarea.value = newValue
-        return true
-    }
-
-    return false
-}
-
-function updatePromptArea(text, textarea, isNeg) {
-    if (!tryToRemoveExtraNetworkFromPrompt(textarea, text, isNeg)) {
-        let add = trim(opts.extra_networks_add_text_separator)
-        let val = trim(textarea.value)
-        if (!val.endsWith(add)) {
-            val += add
-        }
-        val += ' ' + text
-        textarea.value = val
-    }
-    updateInput(textarea)
-}
 
 function cardClicked(tabname, textToAdd, textToAddNegative, allowNegativePrompt) {
-    let textarea = allowNegativePrompt ? activePromptTextarea[tabname] : $(`#${tabname}_prompt textarea`)
+    let textarea = allowNegativePrompt ? promptTextarea.active(tabname) : $(`#${tabname}_prompt textarea`)
     if (textarea.start != textarea.end) {
-        textarea.setRangeText(textToAdd, textarea.start, textarea.end, 'select')
-        textarea.focus()
-        textarea.blur()
+        promptTextarea.replaceSelection(textarea, textToAdd)
     } else if (textToAddNegative) {
-        updatePromptArea(textToAdd, textarea);
-        updatePromptArea(textToAddNegative, $(`#${tabname}_neg_prompt textarea`), true)
+        promptTextarea.insert(textToAdd, textarea)
+        promptTextarea.insert(textToAddNegative, $(`#${tabname}_neg_prompt textarea`), true)
     } else {
-        updatePromptArea(textToAdd, textarea)
+        promptTextarea.insert(textToAdd, textarea)
     }
 }
 
@@ -249,36 +145,6 @@ function extraNetworksControlSortDirClick(event, tabname, extra_networks_tabname
     let el = event.currentTarget
     el.dataset.sortdir = el.dataset.sortdir == "Ascending" ? "Descending" : "Ascending"
     applyExtraNetworkSort(tabname + "_" + extra_networks_tabname)
-}
-
-let globalPopup, globalPopupBody
-
-function closePopup() {
-    if (!globalPopup) return
-    globalPopup.style.display = 'none'
-}
-
-function popup(elem) {
-    if (!globalPopup) {
-        globalPopup = createElement('div', 'global-popup', { onclick: closePopup }, $('.main'))
-
-        createElement('div', 'global-popup-close', { onclick: closePopup, title: 'Close' }, globalPopup)
-
-        globalPopupBody = createElement('div', 'global-popup-inner', {
-            onclick: e => e.stopPropagation()
-        }, globalPopup)
-    }
-    globalPopupBody.replaceChildren(elem)
-    globalPopup.style.display = 'flex'
-}
-
-let storedPopupIds = {}
-
-function popupId(id) {
-    if (!storedPopupIds[id]) {
-        storedPopupIds[id] = _(id)
-    }
-    popup(storedPopupIds[id])
 }
 
 function extraNetworksFlattenMetadata(obj) {

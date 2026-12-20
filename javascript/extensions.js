@@ -32,10 +32,7 @@ function extensions_check() {
     var disable = collectExtensionNames("enable_", false);
     setExtensionStatusesLoading();
 
-    var id = randomId();
-    requestProgress(id, _('extensions_installed_html'), null, function() {
-
-    });
+    var id = task.begin({ container: _('extensions_installed_html') });
 
     return [id, JSON.stringify(disable)];
 }

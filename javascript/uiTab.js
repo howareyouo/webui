@@ -54,6 +54,14 @@ function tabElemId(tab, suffix) {
     return tab ? `${tab.id.substring(4)}_${suffix}` : null;
 }
 
+/**
+ * Get the selected sub-tab index for a tab (e.g. the selected mode in 'mode_img2img').
+ */
+function getTabIndex(tabId) {
+    const buttons = _(tabId).querySelector('div').querySelectorAll('button');
+    return Math.max([...buttons].findIndex(button => button.classList.contains('selected')), 0);
+}
+
 // The global MutationObserver in script.js reports every DOM change batch here; this replaces the
 // active-tab bookkeeping that used to live in its callback, so no second observer or timer is added.
 onUiUpdate(function() {
@@ -77,4 +85,9 @@ function get_uiCurrentTabContent() {
 /** Compatibility with extensions still using the callback registration name from before uiTab.js. */
 function onUiTabChange(callback) {
     onTabChange(callback);
+}
+
+/** Compatibility alias; ui.js callers and extensions use get_tab_index. */
+function get_tab_index(tabId) {
+    return getTabIndex(tabId);
 }

@@ -1,7 +1,7 @@
 
 import gradio as gr
 
-from modules import sd_models, sd_vae, errors, extras, call_queue, ui_js
+from modules import sd_models, sd_vae, errors, model_merger, call_queue, ui_js
 from modules.ui_components import FormRow
 from modules.ui_common import create_refresh_button
 
@@ -18,7 +18,7 @@ def update_interp_description(value):
 
 def modelmerger(*args):
     try:
-        results = extras.run_modelmerger(*args)
+        results = model_merger.run_modelmerger(*args)
     except Exception as e:
         errors.report("Error loading/saving model file", exc_info=True)
         sd_models.list_models()  # to remove the potentially missing models from the list
@@ -86,7 +86,7 @@ class UiCheckpointMerger:
     def setup_ui(self, dummy_component, sd_model_checkpoint_component):
         self.checkpoint_format.change(lambda fmt: gr.update(visible=fmt == 'safetensors'), inputs=[self.checkpoint_format], outputs=[self.metadata_editor], show_progress=False)
 
-        self.read_metadata.click(extras.read_metadata, inputs=[self.primary_model_name, self.secondary_model_name, self.tertiary_model_name], outputs=[self.metadata_json])
+        self.read_metadata.click(model_merger.read_metadata, inputs=[self.primary_model_name, self.secondary_model_name, self.tertiary_model_name], outputs=[self.metadata_json])
 
         self.modelmerger_merge.click(fn=lambda: '', inputs=[], outputs=[self.modelmerger_result])
         self.modelmerger_merge.click(

@@ -2,7 +2,7 @@
 
 import gradio as gr
 
-from modules import extras, ui_paste_params
+from modules import pnginfo, ui_paste_params
 from modules.call_queue import wrap_gradio_call_no_job
 from modules.ui_components import ResizeHandleRow
 
@@ -28,7 +28,7 @@ def create_ui():
                     ))
 
         image.change(
-            fn=wrap_gradio_call_no_job(extras.run_pnginfo),
+            fn=wrap_gradio_call_no_job(pnginfo.run_pnginfo),
             inputs=[image],
             outputs=[html, generation_info, html2],
         )

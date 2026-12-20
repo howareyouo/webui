@@ -3,7 +3,7 @@
 import gradio as gr
 import numpy as np
 
-from modules import scripts, shared, ui_generation_tab, ui_js
+from modules import scripts, shared, ui_generation_tab, ui_js, ui_prompt_tokens
 import modules.ui_paste_params as parameters_copypaste
 from modules.call_queue import wrap_gradio_gpu_call
 from modules.shared import opts
@@ -420,7 +420,7 @@ def wire_img2img(tab):
 
     steps = scripts.scripts_img2img.script('Sampler').steps
 
-    ui_generation_tab.wire_token_counters(tab, steps)
+    ui_prompt_tokens.wire_token_counters(tab, steps)
 
     img2img_paste_fields = [
         (toprow.prompt, "Prompt"),

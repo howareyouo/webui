@@ -2,7 +2,7 @@
 
 import gradio as gr
 
-from modules import processing, scripts, sd_samplers, sd_schedulers, shared, ui_generation_tab, ui_js
+from modules import processing, scripts, sd_samplers, sd_schedulers, shared, ui_generation_tab, ui_js, ui_prompt_tokens
 import modules.ui_paste_params as parameters_copypaste
 from modules.call_queue import wrap_gradio_gpu_call
 from modules.shared import opts
@@ -266,7 +266,7 @@ def wire_txt2img(tab):
         height,
     ]
 
-    ui_generation_tab.wire_token_counters(tab, steps)
+    ui_prompt_tokens.wire_token_counters(tab, steps)
 
     return {
         "paste_fields": txt2img_paste_fields,

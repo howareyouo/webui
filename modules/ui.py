@@ -21,7 +21,8 @@ import modules.shared as shared
 from modules.infotext_utils import image_from_url_text
 # re-exported for extensions and scripts that import these symbols from modules.ui
 from modules.ui_constants import random_symbol, reuse_symbol, paste_symbol, refresh_symbol, save_style_symbol, apply_style_symbol, clear_prompt_symbol, extra_networks_symbol, switch_values_symbol, restore_progress_symbol, detect_image_size_symbol  # noqa: F401
-from modules.ui_generation_tab import ordered_ui_categories, update_token_counter, update_negative_prompt_token_counter, create_override_settings_dropdown  # noqa: F401
+from modules.ui_prompt_tokens import update_token_counter, update_negative_prompt_token_counter  # noqa: F401
+from modules.ui_generation_tab import ordered_ui_categories, create_override_settings_dropdown  # noqa: F401
 from modules.ui_txt2img import build_txt2img_category, wire_txt2img, calc_resolution_hires  # noqa: F401
 from modules.ui_img2img import build_img2img_category, wire_img2img, resize_from_to_html  # noqa: F401
 from modules.ui_api import setup_ui_api  # noqa: F401

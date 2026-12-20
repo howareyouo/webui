@@ -1,107 +1,11 @@
 import gradio as gr
 
-from modules import ui_common, shared, script_callbacks, scripts, sd_models, sysinfo, timer, shared_items, ui_js
+from modules import script_callbacks, sd_models, shared, shared_items, ui_js
 from modules.call_queue import wrap_gradio_call_no_job
 from modules.options import options_section
 from modules.shared import opts
-from modules.ui_components import FormRow
-from modules.ui_gradio_extensions import reload_javascript
-from concurrent.futures import ThreadPoolExecutor, as_completed
-
-
-def get_value_for_setting(key):
-    value = getattr(opts, key)
-
-    info = opts.data_labels[key]
-    args = info.component_args() if callable(info.component_args) else info.component_args or {}
-    args = {k: v for k, v in args.items() if k not in {'precision'}}
-
-    return gr.update(value=value, **args)
-
-
-def apply_setting(key, value):
-    """Stores one setting value in opts and returns the component update for it.
-
-    Returns None when the value has the wrong type for the setting.
-    """
-    if not opts.same_type(value, opts.data_labels[key].default):
-        return None
-
-    if value is None or not opts.set(key, value):
-        return gr.update(value=getattr(opts, key))
-
-    opts.save(shared.config_filename)
-
-    return get_value_for_setting(key)
-
-
-def call_func_and_return_text(func, text):
-    def handler():
-        t = timer.Timer()
-        func()
-        t.record(text)
-
-        return f'{text} in {t.total:.1f}s'
-
-    return handler
-
-
-def reload_scripts():
-    scripts.reload_script_body_only()
-    reload_javascript()  # need to refresh the html page
-
-
-def check_file(x):
-    if x is None:
-        return ''
-
-    if sysinfo.check(x.decode('utf8', errors='ignore')):
-        return 'Valid'
-
-    return 'Invalid'
-
-
-def calculate_all_checkpoint_hash_fn(max_thread):
-    checkpoints_list = sd_models.checkpoints_list.values()
-    with ThreadPoolExecutor(max_workers=max_thread) as executor:
-        futures = [executor.submit(checkpoint.calculate_shorthash) for checkpoint in checkpoints_list]
-        completed = 0
-        for _ in as_completed(futures):
-            completed += 1
-            print(f"{completed} / {len(checkpoints_list)} ")
-        print("Finish calculating hash for all checkpoints")
-
-
-def create_setting_component(key, is_quicksettings=False):
-    def fun():
-        return opts.data[key] if key in opts.data else opts.data_labels[key].default
-
-    info = opts.data_labels[key]
-
-    args = info.component_args() if callable(info.component_args) else info.component_args
-
-    comp = info.component
-    if comp is None:
-        raise Exception(f'bad options item type: {type(info.default)} for key {key}: pass component= to OptionInfo or use a str/int/float/bool default')
-
-    elem_id = f"setting_{key}"
-
-    def build():
-        return comp(label=info.label, value=fun(), elem_id=elem_id, **(args or {}))
-
-    if info.refresh is None:
-        return build()
-
-    if is_quicksettings:
-        res = build()
-        ui_common.create_refresh_button(res, info.refresh, info.component_args, f"refresh_{key}")
-        return res
-
-    with FormRow():
-        res = build()
-        ui_common.create_refresh_button(res, info.refresh, info.component_args, f"refresh_{key}")
-
-    return res
+from modules.ui_settings_actions import calculate_all_checkpoint_hash_fn, call_func_and_return_text, check_file, reload_scripts
+from modules.ui_settings_components import apply_setting, create_setting_component, get_value_for_setting
 
 
 class UiSettings:

@@ -7,27 +7,6 @@ styles_materialize_symbol = '\U0001f4cb'  # 📋
 styles_copy_symbol = '\U0001f4dd'  # 📝
 
 
-def normalize_style_name(name):
-    return (name or '').strip()
-
-
-def validate_style_name(name):
-    name = normalize_style_name(name)
-
-    if not name:
-        raise ValueError("Style name cannot be empty.")
-    if name.startswith("#"):
-        raise ValueError("Style name cannot start with '#'.")
-    if "\n" in name or "\r" in name:
-        raise ValueError("Style name cannot contain line breaks.")
-
-    existing = shared.prompt_styles.styles.get(name)
-    if existing is not None and styles.is_divider(existing):
-        raise ValueError("This style name is reserved for a list divider.")
-
-    return name
-
-
 def prune_main_value(value, choices):
     if isinstance(value, str):
         return [value] if value in choices else []
@@ -76,21 +55,10 @@ def _no_updates(count):
 
 def save_style(name, prompt, negative_prompt, main_value=None):
     try:
-        name = validate_style_name(name)
+        name = shared.prompt_styles.save_style(name, prompt, negative_prompt).name
     except ValueError as e:
         gr.Warning(str(e))
         return _no_updates(4)
-
-    existing_style = shared.prompt_styles.styles.get(name)
-    path = existing_style.path if existing_style is not None and existing_style.path else str(shared.prompt_styles.default_path)
-
-    if path == styles.DIVIDER_PATH:
-        gr.Warning("Style list dividers cannot be saved.")
-        return _no_updates(4)
-
-    style = styles.PromptStyle(name, prompt, negative_prompt, path)
-    shared.prompt_styles.styles[name] = style
-    shared.prompt_styles.save_styles(changed_paths={path})
 
     choices = shared.prompt_styles.get_style_names()
     return (
@@ -105,15 +73,11 @@ def delete_style(name, main_value=None):
     if not name:
         return _no_updates(6)
 
-    style = shared.prompt_styles.styles.get(name)
-    if style is not None and styles.is_divider(style):
-        gr.Warning("Style list dividers cannot be deleted.")
+    try:
+        shared.prompt_styles.delete_style(name)
+    except ValueError as e:
+        gr.Warning(str(e))
         return _no_updates(6)
-
-    if style is not None:
-        path = style.path or str(shared.prompt_styles.default_path)
-        shared.prompt_styles.styles.pop(name, None)
-        shared.prompt_styles.save_styles(changed_paths={path})
 
     choices = shared.prompt_styles.get_style_names()
     return (

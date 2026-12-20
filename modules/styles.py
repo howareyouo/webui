@@ -10,6 +10,10 @@ import shutil
 DIVIDER_PATH = "do_not_save"
 
 
+def normalize_style_name(name):
+    return (name or '').strip()
+
+
 class PromptStyle(typing.NamedTuple):
     name: str
     prompt: str | None
@@ -181,6 +185,52 @@ class StyleDatabase:
             return list(self.styles)
 
         return [name for name, style in self.styles.items() if not is_divider(style)]
+
+    def validate_style_name(self, name):
+        name = normalize_style_name(name)
+
+        if not name:
+            raise ValueError("Style name cannot be empty.")
+        if name.startswith("#"):
+            raise ValueError("Style name cannot start with '#'.")
+        if "\n" in name or "\r" in name:
+            raise ValueError("Style name cannot contain line breaks.")
+
+        existing = self.styles.get(name)
+        if existing is not None and is_divider(existing):
+            raise ValueError("This style name is reserved for a list divider.")
+
+        return name
+
+    def save_style(self, name, prompt, negative_prompt) -> PromptStyle:
+        """Adds or updates a style and writes only its backing CSV file."""
+
+        name = self.validate_style_name(name)
+        existing_style = self.styles.get(name)
+        path = existing_style.path if existing_style is not None and existing_style.path else str(self.default_path)
+
+        if path == DIVIDER_PATH:
+            raise ValueError("Style list dividers cannot be saved.")
+
+        style = PromptStyle(name, prompt, negative_prompt, path)
+        self.styles[name] = style
+        self.save_styles(changed_paths={path})
+        return style
+
+    def delete_style(self, name) -> bool:
+        """Deletes a style and writes only its backing CSV file; returns whether a style was removed."""
+
+        style = self.styles.get(name)
+        if style is not None and is_divider(style):
+            raise ValueError("Style list dividers cannot be deleted.")
+
+        if style is None:
+            return False
+
+        path = style.path or str(self.default_path)
+        self.styles.pop(name, None)
+        self.save_styles(changed_paths={path})
+        return True
 
     def get_style_prompts(self, styles):
         return [self.styles.get(x, self.no_style).prompt for x in styles]

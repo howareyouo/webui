@@ -5,7 +5,7 @@ import os.path
 
 import gradio as gr
 
-from modules import infotext_utils, images, sysinfo, errors, ui_extra_networks, ui_js
+from modules import images, sysinfo, errors, ui_extra_networks, ui_js
 from modules.ui_common import create_refresh_button
 
 
@@ -205,13 +205,7 @@ class UserMetadataEditor:
 
         item = self.page.find_item(name, {})
 
-        index = int(index)
-        index = 0 if index < 0 else index
-        index = len(gallery) - 1 if index >= len(gallery) else index
-
-        img_info = gallery[index if index >= 0 else 0]
-        image = infotext_utils.image_from_url_text(img_info)
-        geninfo, items = images.read_info_from_image(image)
+        image, geninfo = ui_extra_networks.preview_image_from_gallery(index, gallery)
 
         images.save_image_with_geninfo(image, geninfo, item["local_preview"])
         self.page.lister.update_file_entry(item["local_preview"])

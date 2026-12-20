@@ -1,5 +1,7 @@
 import csv
 
+import pytest
+
 from modules import styles
 
 
@@ -60,3 +62,67 @@ def test_merge_prompts_handles_none():
     assert styles.merge_prompts(None, "base") == "base"
     assert styles.merge_prompts("style", None) == "style"
     assert styles.merge_prompts("style, {prompt}", None) == "style, "
+
+
+def test_validate_style_name_rejects_invalid_and_reserved_names(tmp_path):
+    db, _, _ = make_database(tmp_path)
+
+    assert db.validate_style_name("  two  ") == "two"
+
+    for value in ("", "   ", "#two", "two\nthree", "two\rthree"):
+        with pytest.raises(ValueError):
+            db.validate_style_name(value)
+
+    divider = next(s for s in db.styles.values() if styles.is_divider(s))
+    with pytest.raises(ValueError):
+        db.validate_style_name(divider.name)
+
+
+def test_save_style_updates_existing_and_persists_to_its_file(tmp_path):
+    db, p1, p2 = make_database(tmp_path)
+    p1_before = p1.read_text(encoding="utf-8-sig")
+
+    style = db.save_style("two", "new prompt", "new neg")
+
+    assert style.name == "two"
+    assert style.path == str(p2)
+    assert p1.read_text(encoding="utf-8-sig") == p1_before
+    assert (tmp_path / "two.csv.bak").exists()
+
+    reloaded = styles.StyleDatabase([str(p1), str(p2)])
+    assert reloaded.styles["two"].prompt == "new prompt"
+    assert reloaded.styles["two"].negative_prompt == "new neg"
+    assert reloaded.styles["one"].prompt == "prompt one"
+
+
+def test_save_style_adds_new_style_to_default_path(tmp_path):
+    db, p1, p2 = make_database(tmp_path)
+
+    style = db.save_style("three", "p3", "n3")
+
+    assert style.path == str(p1)
+    reloaded = styles.StyleDatabase([str(p1), str(p2)])
+    assert reloaded.styles["three"].prompt == "p3"
+    assert reloaded.styles["three"].negative_prompt == "n3"
+    assert set(reloaded.get_style_names()) == {"one", "two", "three"}
+
+
+def test_delete_style_removes_and_persists(tmp_path):
+    db, p1, p2 = make_database(tmp_path)
+
+    assert db.delete_style("two") is True
+    assert "two" not in db.styles
+
+    reloaded = styles.StyleDatabase([str(p1), str(p2)])
+    assert reloaded.get_style_names() == ["one"]
+    assert db.delete_style("missing") is False
+
+
+def test_style_dividers_cannot_be_saved_or_deleted(tmp_path):
+    db, _, _ = make_database(tmp_path)
+    divider = next(s for s in db.styles.values() if styles.is_divider(s))
+
+    with pytest.raises(ValueError):
+        db.save_style(divider.name, "p", "n")
+    with pytest.raises(ValueError):
+        db.delete_style(divider.name)

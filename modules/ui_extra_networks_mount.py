@@ -3,8 +3,7 @@
 import gradio as gr
 
 from modules import ui_extra_networks, ui_js
-from modules.images import read_info_from_image, save_image_with_geninfo
-from modules.infotext_utils import image_from_url_text
+from modules.images import save_image_with_geninfo
 
 
 class ExtraNetworksUi:
@@ -30,13 +29,7 @@ def _save_preview(ui, index, images, filename):
         print("There is no image in gallery to save as a preview.")
         return [page.create_html(ui.tabname) for page in ui.stored_extra_pages]
 
-    index = int(index)
-    index = 0 if index < 0 else index
-    index = len(images) - 1 if index >= len(images) else index
-
-    img_info = images[index if index >= 0 else 0]
-    image = image_from_url_text(img_info)
-    geninfo, items = read_info_from_image(image)
+    image, geninfo = ui_extra_networks.preview_image_from_gallery(index, images)
 
     is_allowed = False
     for extra_page in ui.stored_extra_pages:

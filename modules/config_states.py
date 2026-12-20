@@ -112,6 +112,21 @@ def get_config():
     }
 
 
+def save_config_state(name):
+    current_config_state = get_config()
+
+    name = os.path.basename(name or "Config")
+
+    current_config_state["name"] = name
+    timestamp = datetime.now().strftime('%Y_%m_%d-%H_%M_%S')
+    filename = os.path.join(config_states_dir, f"{timestamp}_{name}.json")
+    print(f"Saving backup of webui/extension state to {filename}.")
+    with open(filename, "w", encoding="utf-8") as f:
+        json.dump(current_config_state, f, indent=4, ensure_ascii=False)
+    list_config_states()
+    return filename
+
+
 def restore_webui_config(config):
     print("* Restoring webui state...")
 

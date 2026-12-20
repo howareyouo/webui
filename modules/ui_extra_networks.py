@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Optional, Union
 from dataclasses import dataclass
 
-from modules import shared, ui_extra_networks_user_metadata, extra_networks, util, sysinfo
+from modules import shared, ui_extra_networks_user_metadata, extra_networks, util, sysinfo, images, infotext_utils
 import json
 import html
 
@@ -476,3 +476,15 @@ def path_is_parent(parent_path, child_path):
     child_path = os.path.abspath(child_path)
 
     return child_path.startswith(parent_path)
+
+
+def preview_image_from_gallery(index, gallery):
+    """Clamps a gallery index and returns the selected image with its parsed generation info."""
+
+    index = int(index)
+    index = 0 if index < 0 else index
+    index = len(gallery) - 1 if index >= len(gallery) else index
+
+    image = infotext_utils.image_from_url_text(gallery[index])
+    geninfo, _items = images.read_info_from_image(image)
+    return image, geninfo

@@ -1,22 +1,16 @@
+import html
 import json
 import os
 import threading
-import time
-from datetime import datetime
-
-import git
 
 import gradio as gr
-import html
-import shutil
-import errno
 
-from modules import extensions, shared, paths, config_states, errors, restart, ui_js, ui_extensions_backup
+from modules import config_states, extensions_actions, restart, shared, ui_extensions_backup, ui_js
 from modules.call_queue import wrap_gradio_gpu_call, wrap_gradio_call, wrap_gradio_call_no_job
-from modules.ui_extensions_backup import STYLE_PRIMARY, check_access, make_commit_link, make_remote_link, save_config_state
+from modules.extensions_actions import check_access, extension_is_disabled_by_settings  # noqa: F401
+from modules.ui_extension_html import STYLE_PRIMARY, extension_table, make_commit_link, make_remote_link  # noqa: F401
+from modules.ui_extensions_backup import save_config_state  # noqa: F401
 from modules.ui_extensions_index import (
-    get_extension_dirname_from_url,
-    normalize_git_url,
     refresh_available_extensions,
     refresh_available_extensions_for_tags,
     refresh_available_extensions_from_data,
@@ -25,171 +19,27 @@ from modules.ui_extensions_index import (
 
 
 def apply_and_restart(disable_list, update_list, disable_all):
-    check_access()
-
     disabled = json.loads(disable_list)
     assert type(disabled) == list, f"wrong disable_list data for apply_and_restart: {disable_list}"
 
     update = json.loads(update_list)
     assert type(update) == list, f"wrong update_list data for apply_and_restart: {update_list}"
 
-    if update:
-        save_config_state("Backup (pre-update)")
-
-    update = set(update)
-
-    for ext in extensions.extensions:
-        if ext.name not in update:
-            continue
-
-        try:
-            ext.fetch_and_reset_hard()
-        except Exception:
-            errors.report(f"Error getting updates for {ext.name}", exc_info=True)
-
-    shared.opts.disabled_extensions = disabled
-    shared.opts.disable_all_extensions = disable_all
-    shared.opts.save(shared.config_filename)
-
-    if restart.is_restartable():
-        restart.restart_program()
-    else:
-        restart.stop_program()
+    extensions_actions.apply_and_restart(disabled, update, disable_all)
 
 
 def check_updates(id_task, disable_list):
-    check_access()
-
     disabled = json.loads(disable_list)
     assert type(disabled) == list, f"wrong disable_list data for apply_and_restart: {disable_list}"
 
-    exts = [ext for ext in extensions.extensions if ext.remote is not None and ext.name not in disabled]
-    shared.state.job_count = len(exts)
-
-    for ext in exts:
-        shared.state.textinfo = ext.name
-
-        try:
-            ext.check_updates()
-        except FileNotFoundError as e:
-            if 'FETCH_HEAD' not in str(e):
-                raise
-        except Exception:
-            errors.report(f"Error checking updates for {ext.name}", exc_info=True)
-
-        shared.state.nextjob()
+    extensions_actions.check_updates(disabled)
 
     return extension_table(), ""
 
 
-def extension_is_disabled_by_settings(ext):
-    return shared.cmd_opts.disable_extra_extensions and not ext.is_builtin or shared.opts.disable_all_extensions == "extra" and not ext.is_builtin or shared.cmd_opts.disable_all_extensions or shared.opts.disable_all_extensions == "all"
-
-
-def extension_table():
-    code = f"""<!-- {time.time()} -->
-    <table id="extensions">
-        <thead>
-            <tr>
-                <th>
-                    <input class="gr-check-radio gr-checkbox all_extensions_toggle" type="checkbox" {'checked="checked"' if all(ext.enabled for ext in extensions.extensions) else ''} onchange="toggle_all_extensions(event)" />
-                    <abbr title="Use checkbox to enable the extension; it will be enabled or disabled when you click apply button">Extension</abbr>
-                </th>
-                <th>URL</th>
-                <th>Branch</th>
-                <th>Version</th>
-                <th>Date</th>
-                <th><abbr title="Use checkbox to mark the extension for update; it will be updated when you click apply button">Update</abbr></th>
-            </tr>
-        </thead>
-        <tbody>
-    """
-
-    for ext in extensions.extensions:
-        ext: extensions.Extension
-        ext.read_info_from_repo()
-
-        remote = make_remote_link(ext.remote, "built-in" if ext.is_builtin else ext.remote or '')
-
-        if ext.can_update:
-            ext_status = f"""<label><input class="gr-check-radio gr-checkbox" name="update_{html.escape(ext.name)}" checked="checked" type="checkbox">{html.escape(ext.status)}</label>"""
-        else:
-            ext_status = ext.status
-
-        style = ""
-        if extension_is_disabled_by_settings(ext):
-            style = STYLE_PRIMARY
-
-        version_link = ext.version
-        if ext.commit_hash and ext.remote:
-            version_link = make_commit_link(ext.commit_hash, ext.remote, ext.version)
-
-        code += f"""
-            <tr>
-                <td><label{style}><input class="gr-check-radio gr-checkbox extension_toggle" name="enable_{html.escape(ext.name)}" type="checkbox" {'checked="checked"' if ext.enabled else ''} onchange="toggle_extension(event)" />{html.escape(ext.name)}</label></td>
-                <td>{remote}</td>
-                <td>{ext.branch}</td>
-                <td>{version_link}</td>
-                <td>{datetime.fromtimestamp(ext.commit_date) if ext.commit_date else ""}</td>
-                <td{' class="extension_status"' if ext.remote is not None else ''}>{ext_status}</td>
-            </tr>
-    """
-
-    code += """
-        </tbody>
-    </table>
-    """
-
-    return code
-
-
 def install_extension_from_url(dirname, url, branch_name=None):
-    check_access()
-
-    if isinstance(dirname, str):
-        dirname = dirname.strip()
-    if isinstance(url, str):
-        url = url.strip()
-
-    assert url, 'No URL specified'
-
-    if dirname is None or dirname == "":
-        dirname = get_extension_dirname_from_url(url)
-
-    target_dir = os.path.join(extensions.extensions_dir, dirname)
-    assert not os.path.exists(target_dir), f'Extension directory already exists: {target_dir}'
-
-    normalized_url = normalize_git_url(url)
-    if any(x for x in extensions.extensions if normalize_git_url(x.remote) == normalized_url):
-        raise Exception(f'Extension with this URL is already installed: {url}')
-
-    tmpdir = os.path.join(paths.data_path, "tmp", dirname)
-
-    try:
-        shutil.rmtree(tmpdir, True)
-        clone_kwargs = {'branch': branch_name} if branch_name else {}
-        with git.Repo.clone_from(url, tmpdir, filter=['blob:none'], **clone_kwargs) as repo:
-            repo.remote().fetch()
-            for submodule in repo.submodules:
-                submodule.update()
-        try:
-            os.rename(tmpdir, target_dir)
-        except OSError as err:
-            if err.errno == errno.EXDEV:
-                # Cross device link, typical in docker or when tmp/ and extensions/ are on different file systems
-                # Since we can't use a rename, do the slower but more versatile shutil.move()
-                shutil.move(tmpdir, target_dir)
-            else:
-                # Something else, not enough free space, permissions, etc.  rethrow it so that it gets handled.
-                raise err
-
-        import launch
-        launch.run_extension_installer(target_dir)
-
-        extensions.list_extensions()
-        return [extension_table(), html.escape(f"Installed into {target_dir}. Use Installed tab to restart.")]
-    finally:
-        shutil.rmtree(tmpdir, True)
+    target_dir = extensions_actions.install_extension(dirname, url, branch_name)
+    return [extension_table(), html.escape(f"Installed into {target_dir}. Use Installed tab to restart.")]
 
 
 def install_extension_from_index(url, selected_tags, showing_type, filtering_type, sort_column, filter_text):
@@ -201,8 +51,7 @@ def install_extension_from_index(url, selected_tags, showing_type, filtering_typ
 
 
 def preload_extensions_git_metadata():
-    for extension in extensions.extensions:
-        extension.read_info_from_repo()
+    extensions_actions.preload_extensions_git_metadata()
 
 
 def create_ui():

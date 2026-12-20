@@ -109,6 +109,7 @@ class UiSettings:
     result = None
     interface = None
     components = None
+    setting_keys = None
     component_dict = None
     dummy_component = None
     quicksettings_list = None
@@ -121,10 +122,10 @@ class UiSettings:
     def run_settings(self, *args):
         changed = []
 
-        for key, value, comp in zip(opts.data_labels.keys(), args, self.components):
+        for key, value, comp in zip(self.setting_keys, args, self.components):
             assert comp == self.dummy_component or opts.same_type(value, opts.data_labels[key].default), f"Bad value for setting {key}: {value}; expecting {type(opts.data_labels[key].default).__name__}"
 
-        for key, value, comp in zip(opts.data_labels.keys(), args, self.components):
+        for key, value, comp in zip(self.setting_keys, args, self.components):
             if comp == self.dummy_component:
                 continue
 
@@ -149,6 +150,7 @@ class UiSettings:
 
     def create_ui(self, loadsave, dummy_component):
         self.components = []
+        self.setting_keys = []
         self.component_dict = {}
         self.dummy_component = dummy_component
 
@@ -180,6 +182,7 @@ class UiSettings:
             current_row = None
             with gr.Tabs(elem_id="settings"):
                 for i, (k, item) in enumerate(opts.data_labels.items()):
+                    self.setting_keys.append(k)
                     section_must_be_skipped = item.section[0] is None
 
                     if previous_section != item.section and not section_must_be_skipped:

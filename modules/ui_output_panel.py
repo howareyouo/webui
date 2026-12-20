@@ -155,6 +155,10 @@ class OutputPanel:
     html_log = None
     button_upscale = None
 
+    def outputs(self):
+        """The components every generation event returns a value for, in callback order."""
+        return [self.gallery, self.generation_info, self.infotext, self.html_log]
+
 
 def _open_folder(path, images=None, index=None):
     if shared.cmd_opts.hide_ui_dir_config:

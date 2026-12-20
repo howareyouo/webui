@@ -11,8 +11,9 @@ from PIL import Image, PngImagePlugin  # noqa: F401
 from modules.call_queue import wrap_gradio_gpu_call, wrap_queued_call, wrap_gradio_call, wrap_gradio_call_no_job # noqa: F401
 
 from modules import gradio_extensons, sd_schedulers  # noqa: F401
-from modules import script_callbacks, ui_extensions, deepbooru, ui_common, ui_postprocessing, progress, ui_loadsave, ui_settings, timer, sysinfo, ui_checkpoint_merger, scripts, sd_samplers, processing, ui_generation_tab, ui_js, launch_utils, ui_train
-from modules.ui_components import FormRow, FormGroup, ToolButton, FormHTML, InputAccordion, ResizeHandleRow
+from modules import script_callbacks, ui_extensions, ui_common, ui_postprocessing, ui_loadsave, ui_settings, timer, sysinfo, ui_checkpoint_merger, scripts, sd_samplers, processing, ui_generation_tab, ui_js, launch_utils, ui_pnginfo, ui_train
+from modules.ui_components import FormRow, FormGroup, ToolButton, FormHTML, InputAccordion
+from modules.ui_interrogate import process_interrogate, interrogate, interrogate_deepbooru
 from modules.paths import script_path
 from modules.ui_common import create_refresh_button
 from modules.ui_gradio_extensions import reload_javascript
@@ -89,40 +90,6 @@ def resize_from_to_html(width, height, scale_by):
         return "no image selected"
 
     return f"resize: from <span class='resolution'>{width}x{height}</span> to <span class='resolution'>{target_width}x{target_height}</span>"
-
-
-def process_interrogate(interrogation_function, mode, ii_input_dir, ii_output_dir, *ii_singles):
-    if mode in {0, 1, 3, 4}:
-        return [interrogation_function(ii_singles[mode]), None]
-    elif mode == 2:
-        return [interrogation_function(ii_singles[mode]["image"]), None]
-    elif mode == 5:
-        assert not shared.cmd_opts.hide_ui_dir_config, "Launched with --hide-ui-dir-config, batch img2img disabled"
-        images = shared.listfiles(ii_input_dir)
-        print(f"Will process {len(images)} images.")
-        if ii_output_dir != "":
-            os.makedirs(ii_output_dir, exist_ok=True)
-        else:
-            ii_output_dir = ii_input_dir
-
-        for image in images:
-            img = Image.open(image)
-            filename = os.path.basename(image)
-            left, _ = os.path.splitext(filename)
-            with open(os.path.join(ii_output_dir, f"{left}.txt"), 'a', encoding='utf-8') as file:
-                print(interrogation_function(img), file=file)
-
-        return [gr.update(), None]
-
-
-def interrogate(image):
-    prompt = shared.interrogator.interrogate(image.convert("RGB"))
-    return gr.update() if prompt is None else prompt
-
-
-def interrogate_deepbooru(image):
-    prompt = deepbooru.model.tag(image)
-    return gr.update() if prompt is None else prompt
 
 
 def create_override_settings_dropdown(tabname, row):
@@ -341,12 +308,7 @@ def wire_txt2img(tab):
         override_settings,
     ] + custom_inputs
 
-    txt2img_outputs = [
-        output_panel.gallery,
-        output_panel.generation_info,
-        output_panel.infotext,
-        output_panel.html_log,
-    ]
+    txt2img_outputs = output_panel.outputs()
 
     txt2img_args = dict(
         fn=wrap_gradio_gpu_call(modules.txt2img.txt2img, extra_outputs=[None, '', '']),
@@ -369,18 +331,7 @@ def wire_txt2img(tab):
 
     res_switch_btn.click(fn=None, _js=ui_js.switch_width_height("txt2img"), inputs=None, outputs=None, show_progress=False)
 
-    toprow.restore_progress_button.click(
-        fn=progress.restore_progress,
-        _js=ui_js.restore_progress("txt2img"),
-        inputs=[dummy_component],
-        outputs=[
-            output_panel.gallery,
-            output_panel.generation_info,
-            output_panel.infotext,
-            output_panel.html_log,
-        ],
-        show_progress=False,
-    )
+    ui_generation_tab.wire_restore_progress(tab)
 
     txt2img_paste_fields = [
         PasteField(toprow.prompt, "Prompt", api="prompt"),
@@ -739,6 +690,8 @@ def wire_img2img(tab):
             outputs=[inpaint_controls, mask_alpha],
         )
 
+    img2img_outputs = output_panel.outputs()
+
     img2img_args = dict(
         fn=wrap_gradio_gpu_call(modules.img2img.img2img, extra_outputs=[None, '', '']),
         _js=ui_js.submit_img2img(),
@@ -781,12 +734,7 @@ def wire_img2img(tab):
             img2img_batch_source_type,
             img2img_batch_upload,
         ] + custom_inputs,
-        outputs=[
-            output_panel.gallery,
-            output_panel.generation_info,
-            output_panel.infotext,
-            output_panel.html_log,
-        ],
+        outputs=img2img_outputs,
         show_progress=False,
     )
 
@@ -818,18 +766,7 @@ def wire_img2img(tab):
         show_progress=False,
     )
 
-    toprow.restore_progress_button.click(
-        fn=progress.restore_progress,
-        _js=ui_js.restore_progress("img2img"),
-        inputs=[dummy_component],
-        outputs=[
-            output_panel.gallery,
-            output_panel.generation_info,
-            output_panel.infotext,
-            output_panel.html_log,
-        ],
-        show_progress=False,
-    )
+    ui_generation_tab.wire_restore_progress(tab)
 
     toprow.button_interrogate.click(
         fn=lambda *args: process_interrogate(interrogate, *args),
@@ -871,9 +808,6 @@ def wire_img2img(tab):
     return {"image_cfg_scale": image_cfg_scale, "paste_fields": img2img_paste_fields}
 
 def create_ui():
-    import modules.img2img
-    import modules.txt2img
-
     reload_javascript()
 
     parameters_copypaste.reset()
@@ -908,28 +842,7 @@ def create_ui():
     with gr.Blocks(analytics_enabled=False) as extras_interface:
         ui_postprocessing.create_ui()
 
-    with gr.Blocks(analytics_enabled=False) as pnginfo_interface:
-        with ResizeHandleRow(equal_height=False):
-            with gr.Column(variant='panel'):
-                image = gr.Image(elem_id="pnginfo_image", label="Source", source="upload", interactive=True, type="pil", height=768)
-
-            with gr.Column(variant='panel'):
-                html = gr.HTML()
-                generation_info = gr.Textbox(visible=False, elem_id="pnginfo_generation_info")
-                html2 = gr.HTML()
-                with gr.Row():
-                    buttons = parameters_copypaste.create_buttons(["txt2img", "img2img", "inpaint", "extras"])
-
-                for tabname, button in buttons.items():
-                    parameters_copypaste.register_paste_params_button(parameters_copypaste.ParamBinding(
-                        paste_button=button, tabname=tabname, source_text_component=generation_info, source_image_component=image,
-                    ))
-
-        image.change(
-            fn=wrap_gradio_call_no_job(modules.extras.run_pnginfo),
-            inputs=[image],
-            outputs=[html, generation_info, html2],
-        )
+    pnginfo_interface = ui_pnginfo.create_ui()
 
     modelmerger_ui = ui_checkpoint_merger.UiCheckpointMerger()
 

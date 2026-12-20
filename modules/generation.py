@@ -5,7 +5,7 @@ from contextlib import closing
 import modules.shared as shared
 from modules import processing
 from modules.shared import opts
-from modules.ui import plaintext_to_html
+from modules.ui_common import plaintext_to_html
 
 
 _OUTDIR_OPTIONS = {

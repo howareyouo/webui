@@ -4,7 +4,7 @@ import modules.scripts
 from modules import generation, processing, infotext_utils
 from modules.infotext_utils import create_override_settings_dict, parse_generation_parameters
 import modules.shared as shared
-from modules.ui import plaintext_to_html
+from modules.ui_common import plaintext_to_html
 from PIL import Image
 import gradio as gr
 

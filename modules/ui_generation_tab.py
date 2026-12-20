@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from functools import reduce
 from typing import Any, Callable
 
-from modules import extra_networks, prompt_parser, script_callbacks, scripts, shared, shared_items, ui_extra_networks_mount, ui_output_panel, ui_toprow
+from modules import extra_networks, progress, prompt_parser, script_callbacks, scripts, shared, shared_items, ui_extra_networks_mount, ui_js, ui_output_panel, ui_toprow
 from modules.sd_hijack import model_hijack
 from modules.ui_components import ResizeHandleRow
 
@@ -59,6 +59,18 @@ def wire_token_counters(tab, steps):
     toprow.ui_styles.dropdown.change(fn=update_negative_prompt_token_counter, inputs=[toprow.negative_prompt, steps, toprow.ui_styles.dropdown], outputs=[toprow.negative_token_counter])
     toprow.token_button.click(fn=update_token_counter, inputs=[toprow.prompt, steps, toprow.ui_styles.dropdown], outputs=[toprow.token_counter])
     toprow.negative_token_button.click(fn=update_negative_prompt_token_counter, inputs=[toprow.negative_prompt, steps, toprow.ui_styles.dropdown], outputs=[toprow.negative_token_counter])
+
+
+def wire_restore_progress(tab):
+    """Wires the tab's restore-progress button to restore the output panel from the browser's saved state."""
+    toprow = tab.toprow
+    toprow.restore_progress_button.click(
+        fn=progress.restore_progress,
+        _js=ui_js.restore_progress(tab.tabname),
+        inputs=[tab.dummy_component],
+        outputs=tab.output_panel.outputs(),
+        show_progress=False,
+    )
 
 
 @dataclass

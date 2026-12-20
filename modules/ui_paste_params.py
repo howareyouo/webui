@@ -141,7 +141,7 @@ def send_image_and_dimensions(x):
 def connect_paste(button, paste_fields, input_comp, override_settings_component, tabname):
     def paste_func(prompt):
         if not prompt and not shared.cmd_opts.hide_ui_dir_config and not shared.cmd_opts.no_prompt_history:
-            filename = os.path.join(data_path, "params.txt")
+            filename = os.path.join(data_path, "config_states", "params.txt")
             try:
                 with open(filename, "r", encoding="utf8") as file:
                     prompt = file.read()

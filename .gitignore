@@ -11,16 +11,12 @@ __pycache__
 /.uv-python
 /tmp
 /models/**/*
-/ui-config.json
 /outputs
 /log
 /webui.settings.bat
 /webui-user.bat
 /webui-user.py
 /embeddings
-/styles.csv
-/params.txt
-/styles.csv.bak
 /interrogate
 /user.css
 notification.mp3

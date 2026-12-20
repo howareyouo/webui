@@ -1623,7 +1623,7 @@ option {
 }
 
 .prompt-analyze-chunks td {
-    padding: .4rem .55rem;
+    padding: .4rem .55rem !important;
     border: 1px solid var(--border-color-primary);
     vertical-align: top;
     word-break: break-word;
@@ -1701,4 +1701,15 @@ option {
 
 #txt2img_prompt_analyze_output .prompt-analyze-subtitle {
     margin-top: 0;
+}
+
+.prompt-analyze-optimized-section .prompt-analyze-optimized-block + .prompt-analyze-optimized-block {
+    margin-top: .9rem;
+}
+
+.prompt-analyze-optimized-label {
+    margin-bottom: .35rem;
+    font-size: .8rem;
+    font-weight: 600;
+    color: var(--body-text-color-subdued);
 }

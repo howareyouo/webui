@@ -5,7 +5,7 @@ import os.path
 
 import gradio as gr
 
-from modules import images, sysinfo, errors, ui_extra_networks, ui_js
+from modules import images, shared, sysinfo, errors, ui_extra_networks, ui_js
 from modules.ui_common import create_refresh_button
 
 
@@ -207,9 +207,14 @@ class UserMetadataEditor:
 
         image, geninfo = ui_extra_networks.preview_image_from_gallery(index, gallery)
 
-        images.save_image_with_geninfo(image, geninfo, item["local_preview"])
-        self.page.lister.update_file_entry(item["local_preview"])
-        item['preview'] = self.page.find_preview(item["local_preview"])
+        # preview 图片不带 .preview 后缀, 直接与模型同名
+        basename, _ = os.path.splitext(item["filename"])
+        preview_path = f"{basename}.{shared.opts.samples_format}"
+
+        images.save_image_with_geninfo(image, geninfo, preview_path)
+        self.page.lister.update_file_entry(preview_path)
+        item["local_preview"] = preview_path
+        item['preview'] = self.page.find_preview(basename)
         return self.get_card_html(name), ''
 
     def setup_ui(self, gallery):

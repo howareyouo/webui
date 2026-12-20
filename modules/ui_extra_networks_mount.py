@@ -35,6 +35,10 @@ def _save_preview(ui, index, images, filename):
     for extra_page in ui.stored_extra_pages:
         if any(ui_extra_networks.path_is_parent(x, filename) for x in extra_page.allowed_directories_for_previews()):
             is_allowed = True
+            # preview 图片不带 .preview 后缀, 保存前剥掉页面配置的后缀
+            suffix = getattr(extra_page, "local_preview_suffix", "")
+            if suffix and filename.endswith(suffix):
+                filename = filename[: -len(suffix)]
             break
 
     assert is_allowed, f'writing to {filename} is not allowed'

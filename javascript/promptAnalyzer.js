@@ -15,16 +15,19 @@ document.addEventListener('click', async function (event) {
     if (applyBtn) {
         event.stopPropagation();
         event.preventDefault();
-        const section = applyBtn.dataset.section === 'neg' ? 'neg' : 'pos';
-        const ids = uiIds.tab('txt2img');
-        const optimized = document.querySelector(
-            `#txt2img_prompt_analyze_output .prompt-analyze-section[data-section="${section}"] .prompt-analyze-optimized`
-        );
-        const textarea = document.querySelector(`#${section === 'neg' ? ids.neg_prompt : ids.prompt} textarea`);
-        if (!optimized || !textarea) return;
-
-        updateInput(textarea, optimized.textContent);
-        if (typeof update_txt2img_tokens === 'function') update_txt2img_tokens();
+        const root = document.querySelector('#txt2img_prompt_analyze_output');
+        if (!root) return;
+        const blocks = root.querySelectorAll('.prompt-analyze-optimized-block');
+        let applied = false;
+        for (const block of blocks) {
+            const section = block.dataset.section === 'neg' ? 'neg' : 'pos';
+            const optimized = block.querySelector('.prompt-analyze-optimized');
+            const textarea = document.querySelector(`#${section === 'neg' ? ids.neg_prompt : ids.prompt} textarea`);
+            if (!optimized || !textarea) continue;
+            updateInput(textarea, optimized.textContent);
+            applied = true;
+        }
+        if (applied && typeof update_txt2img_tokens === 'function') update_txt2img_tokens();
         return;
     }
 }, true);

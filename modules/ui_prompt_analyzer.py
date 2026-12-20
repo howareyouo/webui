@@ -46,21 +46,17 @@ def _render_section(glyph, section_id, label, result):
     if result.get("empty"):
         body = f'<div class="prompt-analyze-empty">{EMPTY_MESSAGE}</div>'
         actions = ""
+        optimized = ""
     else:
+        optimized = result.get("optimized", "")
         issues = "".join(_render_issue(issue) for issue in result.get("issues", []))
         chunks = "".join(_render_chunk(chunk, prompt_analyzer.MAX_TOKENS_PER_CHUNK) for chunk in result.get("chunks", []))
         body = (
             f'<ul class="prompt-analyze-issues">{issues}</ul>'
             '<div class="prompt-analyze-section-title">分段</div>'
             f'<table class="prompt-analyze-chunks">{chunks}</table>'
-            '<div class="prompt-analyze-section-title">优化后的提示词</div>'
-            f'<pre class="prompt-analyze-optimized">{html.escape(result.get("optimized", ""))}</pre>'
         )
-        actions = (
-            '<div class="prompt-analyze-actions">'
-            f'<button type="button" class="prompt-analyze-apply" data-section="{section_id}">替换{label}</button>'
-            '</div>'
-        )
+        actions = ""
 
     return (
         f'<section class="prompt-analyze-section" data-section="{section_id}">'
@@ -75,10 +71,46 @@ def _render_section(glyph, section_id, label, result):
     )
 
 
+def _render_optimized(all_sections):
+    """Optimized prompts for every section, stacked at the bottom of the report,
+    sharing one apply button."""
+    blocks = []
+    for section_id, glyph, label, result in all_sections:
+        if result.get("empty"):
+            optimized_html = f'<div class="prompt-analyze-empty">{EMPTY_MESSAGE}</div>'
+        else:
+            optimized_html = f'<pre class="prompt-analyze-optimized">{html.escape(result.get("optimized", ""))}</pre>'
+        blocks.append(
+            '<div class="prompt-analyze-optimized-block" '
+            f'data-section="{section_id}" data-label="{html.escape(label)}">'
+            f'<div class="prompt-analyze-optimized-label">{glyph} {label}</div>'
+            f'{optimized_html}'
+            '</div>'
+        )
+    if not blocks:
+        return ""
+    return (
+        '<section class="prompt-analyze-section prompt-analyze-optimized-section">'
+        '<div class="prompt-analyze-section-head">'
+        '<div class="prompt-analyze-section-title">优化后的提示词</div>'
+        '<div class="prompt-analyze-actions">'
+        '<button type="button" class="prompt-analyze-apply" data-section="all">替换提示词和负面提示词</button>'
+        '</div>'
+        '</div>'
+        '<div class="prompt-analyze-section-body">'
+        f'{"".join(blocks)}'
+        '</div>'
+        '</section>'
+    )
+
+
 def render_report(positive, negative=None):
     sections = _render_section("▼", "pos", "提示词", positive)
+    ordered = [("pos", "▼", "提示词", positive)]
     if negative is not None:
         sections += _render_section("▲", "neg", "负面提示词", negative)
+        ordered.append(("neg", "▲", "负面提示词", negative))
+    sections += _render_optimized(ordered)
 
     return (
         '<div class="prompt-analyze-modal">'

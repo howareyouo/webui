@@ -17,6 +17,14 @@ def quote_js(s):
     return f"'{s}'"
 
 
+def _strip_preview_suffix(page, filename):
+    """preview 图片不带页面配置的 local_preview_suffix (如 .preview), 展示与保存前统一去掉。"""
+    suffix = getattr(page, "local_preview_suffix", "")
+    if suffix and suffix in filename:
+        return filename.replace(suffix, "", 1)
+    return filename
+
+
 class Cards:
     """HTML rendering for one ExtraNetworksPage."""
 
@@ -122,7 +130,7 @@ class Cards:
             "filename": filename,
             "size": sysinfo.pretty_bytes(page.catalogue.lister.mctime(filename)[2]),
             "prompt": item.get("prompt", None),
-            "save_card_preview": html.escape(f"return saveCardPreview(event, '{tabname}', '{item['local_preview']}');"),
+            "save_card_preview": html.escape(f"return saveCardPreview(event, '{tabname}', '{_strip_preview_suffix(page, item['local_preview'])}');"),
             "search_only": " search_only" if search_only else "",
             "search_terms": search_terms_html,
             "sort_keys": sort_keys,

@@ -600,6 +600,10 @@ table.popup-table .link{
     transition: width 1s
 }
 
+.progress-bar p {
+    margin: 0;
+}
+
 .live-preview {
     background: var(--background-fill-primary);
     position: absolute;

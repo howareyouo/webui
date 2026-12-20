@@ -37,4 +37,5 @@ notification.mp3
 /package-lock.json
 /.coverage*
 /cache
+/train
 trace.json

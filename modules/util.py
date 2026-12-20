@@ -56,7 +56,11 @@ def html_path(filename):
 
 def st(filename):
     """ shorten filename """
-    return yy(os.path.relpath(filename, "models"))
+    try:
+        relpath = os.path.relpath(filename, "models")
+    except ValueError:  # file on another drive than the webui
+        relpath = filename
+    return yy(relpath)
 
 
 def html(filename):

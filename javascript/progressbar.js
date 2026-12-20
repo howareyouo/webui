@@ -127,7 +127,11 @@ function requestProgress(id_task, progressContainer, gallery, atEnd, onProgress,
                 progressText = res.textinfo + ' ' + progressText
             }
             bar.style.width = percent + '%'
-            bar.innerText = progressText
+            if (res.textinfo && /<[a-z\/][^>]*>/i.test(res.textinfo)) {
+                bar.innerHTML = progressText
+            } else {
+                bar.innerText = progressText
+            }
             notifyProgressChange(percent, progressText, res.live_preview)
 
             let elapsedTime = (Date.now() - timeStart) / 1000

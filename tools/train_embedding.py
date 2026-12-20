@@ -1,0 +1,212 @@
+"""Train a textual inversion embedding from the command line, reusing the webui training code.
+
+Run it with the repo venv:
+
+    venv/Scripts/python.exe tools/train_embedding.py --name krystal_jung --data train/krystal_jung --steps 6000
+
+The script boots the same modules the web UI boots (``initialize.imports`` -> ``initialize.initialize``),
+loads the checkpoint selected in ``config.json`` (or ``--ckpt``), then calls
+``modules.textual_inversion.textual_inversion.train_embedding`` directly.
+"""
+
+import argparse
+import os
+import sys
+import time
+import warnings
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+
+
+
+def parse_args(argv):
+    parser = argparse.ArgumentParser(description="Train a textual inversion embedding without the web UI.")
+    parser.add_argument("--name", default="krystal_jung", help="embedding name (models/embeddings/<name>.pt)")
+    parser.add_argument("--data", default="train/krystal_jung", help="dataset directory")
+    parser.add_argument("--steps", type=int, default=3000, help="target optimizer steps (2400 verified for ~290 images)")
+    parser.add_argument("--lr", default="0.002", help="learn rate (0.005 overshoots on realistic checkpoints)")
+    parser.add_argument("--batch-size", type=int, default=1)
+    parser.add_argument("--gradient-step", type=int, default=1)
+    parser.add_argument("--width", type=int, default=512)
+    parser.add_argument("--height", type=int, default=512)
+    parser.add_argument("--vectors", type=int, default=1, help="vectors per token")
+    parser.add_argument("--init-text", default="*", help="init text; empty string starts from zeros")
+    parser.add_argument("--template", default="subject.txt")
+    parser.add_argument("--log-dir", default="textual_inversion")
+    parser.add_argument("--save-every", type=int, default=500)
+    parser.add_argument("--image-every", type=int, default=500, help="preview image interval; 0 disables")
+    parser.add_argument("--latent-sampling", default="once", choices=["once", "deterministic", "random"])
+    parser.add_argument("--clip-grad-mode", default="disabled", choices=["disabled", "value", "norm"])
+    parser.add_argument("--clip-grad-value", default="0.1")
+    parser.add_argument("--shuffle-tags", action="store_true")
+    parser.add_argument("--tag-drop-out", type=float, default=0.0)
+    parser.add_argument("--clip-skip", type=int, default=1, help="CLIP stop at last layers used for training/sampling (overrides config.json)")
+    parser.add_argument("--ckpt", default=None, help="checkpoint path override (default: config.json selection)")
+    parser.add_argument("--no-overwrite", action="store_true", help="refuse to replace an existing embedding file")
+    parser.add_argument("--sample", default=None, help="sample prompt; when set the script only generates images")
+    parser.add_argument("--sample-count", type=int, default=2)
+    parser.add_argument("--sample-steps", type=int, default=28)
+    parser.add_argument("--sample-cfg", type=float, default=7.0)
+    parser.add_argument("--sample-seed", type=int, default=1234)
+    parser.add_argument("--sample-sampler", default="Euler a")
+    parser.add_argument("--sample-out", default="tmp/ti_samples")
+    args = parser.parse_args(argv)
+    return args
+
+
+def boot_webui(args):
+    os.chdir(REPO_ROOT)
+    sys.path.insert(0, REPO_ROOT)
+    warnings.filterwarnings("ignore", message=r".*`torch\.utils\._pytree\._register_pytree_node` is deprecated.*", category=FutureWarning)
+    warnings.filterwarnings("ignore", message=r".*`resume_download` is deprecated.*", category=FutureWarning)
+
+    sys.argv = [sys.argv[0], "--skip-load-model-at-start"]
+    if args.ckpt:
+        sys.argv += ["--ckpt", args.ckpt]
+
+    from modules import initialize
+
+    initialize.imports()
+    initialize.check_versions()
+    initialize.initialize()
+
+    from modules import shared
+
+    shared.opts.CLIP_stop_at_last_layers = args.clip_skip
+    print(f"clip_skip: {shared.opts.CLIP_stop_at_last_layers}", flush=True)
+
+
+def load_model():
+    from modules import shared
+
+    started = time.time()
+    model = shared.sd_model
+    if model is None:
+        raise SystemExit("failed to load the stable diffusion checkpoint")
+    info = model.sd_checkpoint_info
+    print(f"checkpoint: {info.name} [{info.shorthash}] loaded in {time.time() - started:.1f}s", flush=True)
+    return model
+
+
+def train(args):
+    from modules import devices, sd_hijack, shared
+    from modules.textual_inversion import textual_inversion as ti
+
+    embedding_file = os.path.join(shared.cmd_opts.embeddings_dir, f"{args.name}.pt")
+    if os.path.exists(embedding_file) and args.no_overwrite:
+        raise SystemExit(f"embedding already exists: {embedding_file}")
+
+    apply_optimizations = shared.opts.training_xattention_optimizations
+    started = time.time()
+    try:
+        if not apply_optimizations:
+            sd_hijack.undo_optimizations()
+
+        ti.create_embedding(args.name, args.vectors, True, init_text=args.init_text)
+        sd_hijack.model_hijack.embedding_db.load_textual_inversion_embeddings(force_reload=True)
+        print(f"embedding created from scratch: {embedding_file}", flush=True)
+        print(
+            "training: "
+            f"data={args.data} steps={args.steps} lr={args.lr} batch={args.batch_size} "
+            f"gradient_step={args.gradient_step} res={args.width}x{args.height} template={args.template}",
+            flush=True,
+        )
+
+        embedding, filename = ti.train_embedding(
+            None,  # id_task, only used by the UI call queue
+            args.name,
+            args.lr,
+            args.batch_size,
+            args.gradient_step,
+            os.path.join(REPO_ROOT, args.data) if not os.path.isabs(args.data) else args.data,
+            args.log_dir,
+            args.width,
+            args.height,
+            False,  # varsize
+            args.steps,
+            args.clip_grad_mode,
+            args.clip_grad_value,
+            args.shuffle_tags,
+            args.tag_drop_out,
+            args.latent_sampling,
+            False,  # use_weight
+            args.image_every,
+            args.save_every,
+            args.template,
+            True,  # save_image_with_stored_embedding
+            False,  # preview_from_txt2img
+            "",  # preview_prompt
+            "",  # preview_negative_prompt
+            20,  # preview_steps
+            "Euler a",  # preview_sampler_name
+            7,  # preview_cfg_scale
+            -1,  # preview_seed
+            args.width,  # preview_width
+            args.height,  # preview_height
+        )
+    finally:
+        if not apply_optimizations:
+            sd_hijack.apply_optimizations()
+        devices.torch_gc()
+
+    elapsed = time.time() - started
+    print(f"finished: step={embedding.step} file={filename} elapsed={elapsed / 60:.1f} min", flush=True)
+    if shared.state.interrupted:
+        print("state: interrupted", flush=True)
+    return embedding, filename
+
+
+def sample(args):
+    from contextlib import closing
+
+    from modules import processing, shared
+
+    os.makedirs(args.sample_out, exist_ok=True)
+    p = processing.StableDiffusionProcessingTxt2Img(
+        sd_model=shared.sd_model,
+        prompt=args.sample,
+        negative_prompt="lowres, bad anatomy, worst quality, blurry",
+        steps=args.sample_steps,
+        sampler_name=args.sample_sampler,
+        cfg_scale=args.sample_cfg,
+        seed=args.sample_seed,
+        width=512,
+        height=512,
+        batch_size=args.sample_count,
+        do_not_save_grid=True,
+        do_not_save_samples=True,
+    )
+    with closing(p):
+        processed = processing.process_images(p)
+
+    for index, image in enumerate(processed.images, start=1):
+        path = os.path.join(args.sample_out, f"sample-{index:02d}.png")
+        image.save(path)
+        print(path, flush=True)
+
+
+def main(argv):
+    args = parse_args(argv)
+    boot_webui(args)
+    load_model()
+    if args.sample:
+        sample(args)
+        return 0
+    _embedding, filename = train(args)
+
+    import torch
+
+    data = torch.load(filename, map_location="cpu", weights_only=False)
+    vec = next(iter(data["string_to_param"].values())) if "string_to_param" in data else None
+    print(
+        f"result: file={filename} step={data.get('step')} checkpoint={data.get('sd_checkpoint_name')} "
+        f"vectors={None if vec is None else tuple(vec.shape)}",
+        flush=True,
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

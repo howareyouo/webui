@@ -1,6 +1,6 @@
 import gradio as gr
 
-from modules import shared, ui_prompt_styles, ui_prompt_history, ui_js
+from modules import shared, ui_prompt_styles, ui_prompt_history, ui_prompt_analyzer, ui_js
 import modules.images
 
 from modules.ui_components import ToolButton
@@ -27,6 +27,7 @@ class Toprow:
     apply_styles = None
     restore_progress_button = None
     prompt_history_button = None
+    prompt_analyze_button = None
 
     token_counter = None
     token_button = None
@@ -128,6 +129,7 @@ class Toprow:
 
             if self.id_part == "txt2img":
                 self.prompt_history_button = ToolButton(value=prompt_history_symbol, elem_id="txt2img_prompt_history", tooltip="Open recent prompt history")
+                self.prompt_analyze_button = ToolButton(value="🔍", elem_id="txt2img_prompt_analyze", tooltip="Analyze and optimize the current prompt")
 
             if self.is_img2img:
                 self.button_interrogate = ToolButton('📎', tooltip='Interrogate CLIP - use CLIP neural network to create a text describing the image, and put it into the prompt field', elem_id="interrogate")
@@ -149,6 +151,9 @@ class Toprow:
 
         if self.prompt_history_button is not None:
             ui_prompt_history.create_prompt_history_ui(self.prompt_history_button)
+
+        if self.prompt_analyze_button is not None:
+            ui_prompt_analyzer.create_prompt_analyzer_ui(self.prompt_analyze_button, self.prompt)
 
     def create_styles_ui(self):
         self.ui_styles = ui_prompt_styles.UiPromptStyles(self.id_part, self.prompt, self.negative_prompt)

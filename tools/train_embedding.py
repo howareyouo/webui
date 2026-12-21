@@ -5,7 +5,8 @@ Run it with the repo venv:
     venv/Scripts/python.exe tools/train_embedding.py --name krystal_jung --data train/krystal_jung --steps 6000
 
 The script boots the same modules the web UI boots (``initialize.imports`` -> ``initialize.initialize``),
-loads the checkpoint selected in ``config.json`` (or ``--ckpt``), then calls
+loads the vanilla SD1.5 checkpoint by default (override with ``--ckpt``, or pass ``--ckpt ""`` to fall
+back to the ``config.json`` selection), then calls
 ``modules.textual_inversion.textual_inversion.train_embedding`` directly.
 """
 
@@ -17,6 +18,8 @@ import warnings
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+DEFAULT_CKPT = os.path.join(REPO_ROOT, "models", "Stable-diffusion", "v1-5-pruned-emaonly.safetensors")
+
 
 
 
@@ -25,13 +28,17 @@ def parse_args(argv):
     parser = argparse.ArgumentParser(description="Train a textual inversion embedding without the web UI.")
     parser.add_argument("--name", default="krystal_jung", help="embedding name (models/embeddings/<name>.pt)")
     parser.add_argument("--data", default="train/krystal_jung", help="dataset directory")
-    parser.add_argument("--steps", type=int, default=3000, help="target optimizer steps (2400 verified for ~290 images)")
+    parser.add_argument("--steps", type=int, default=4000, help="target optimizer steps (default 4000 ~= 14 epochs over ~293 images; more vectors / harder faces may need more)")
     parser.add_argument("--lr", default="0.002", help="learn rate (0.005 overshoots on realistic checkpoints)")
+    parser.add_argument("--lr-warmup-ratio", type=float, default=0.05,
+                        help="fraction of --steps used for a linear LR warmup up to --lr (default 0.05 = 5%%; 0 disables)")
+    parser.add_argument("--flip-p", type=float, default=0.5,
+                        help="probability of horizontal-flip augmentation on the cached latent (default 0.5; 0 disables)")
     parser.add_argument("--batch-size", type=int, default=1)
     parser.add_argument("--gradient-step", type=int, default=1)
     parser.add_argument("--width", type=int, default=512)
     parser.add_argument("--height", type=int, default=512)
-    parser.add_argument("--vectors", type=int, default=1, help="vectors per token")
+    parser.add_argument("--vectors", type=int, default=5, help="vectors per token; 4-8 gives more capacity for a specific face (default: 5)")
     parser.add_argument("--init-text", default="*", help="init text; empty string starts from zeros")
     parser.add_argument("--template", default="subject.txt")
     parser.add_argument("--log-dir", default="textual_inversion")
@@ -49,7 +56,7 @@ def parse_args(argv):
                         help="train even if the WebUI is running (slower because it shares the GPU)")
     parser.add_argument("--ui-wait", type=int, default=120,
                         help="seconds to wait for the WebUI to close before giving up (default: 120)")
-    parser.add_argument("--ckpt", default=None, help="checkpoint path override (default: config.json selection)")
+    parser.add_argument("--ckpt", default=DEFAULT_CKPT, help="checkpoint path (default: models/Stable-diffusion/v1-5-pruned-emaonly.safetensors; pass an empty string to use the config.json selection)")
     parser.add_argument("--no-overwrite", action="store_true", help="refuse to replace an existing embedding file")
     parser.add_argument("--sample", default=None, help="sample prompt; when set the script only generates images")
     parser.add_argument("--sample-count", type=int, default=2)
@@ -108,6 +115,7 @@ def train(args):
     from modules import devices, sd_hijack, shared
     from modules.textual_inversion import textual_inversion as ti
 
+    lr_warmup_steps = int(round(args.steps * args.lr_warmup_ratio))
     embedding_file = os.path.join(shared.cmd_opts.embeddings_dir, f"{args.name}.pt")
     if os.path.exists(embedding_file) and args.no_overwrite:
         raise SystemExit(f"embedding already exists: {embedding_file}")
@@ -128,7 +136,8 @@ def train(args):
         print(
             "training: "
             f"data={args.data} steps={args.steps} lr={args.lr} batch={args.batch_size} "
-            f"gradient_step={args.gradient_step} res={args.width}x{args.height} template={args.template}",
+            f"gradient_step={args.gradient_step} res={args.width}x{args.height} template={args.template} "
+            f"flip_p={args.flip_p} lr_warmup={lr_warmup_steps}",
             flush=True,
         )
 
@@ -163,6 +172,8 @@ def train(args):
             -1,  # preview_seed
             args.width,  # preview_width
             args.height,  # preview_height
+            flip_p=args.flip_p,
+            lr_warmup_steps=lr_warmup_steps,
         )
     finally:
         if not apply_optimizations:

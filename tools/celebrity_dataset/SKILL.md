@@ -1,6 +1,6 @@
 ---
 name: celebrity-embedding
-description: Given a person name, automatically build a dataset, run identity check, pick 24 images, train a Textual Inversion embedding and validate with samples, producing models/embeddings/<name>.pt.
+description: Given a person name, automatically build a dataset, run identity check, pick at least 32 images, train a Textual Inversion embedding and validate with samples, producing models/embeddings/<name>.pt.
 whenToUse: User says "train/make an embedding for <name>", "use celebrity_dataset to train a person", "start a celebrity embedding for X", or explicitly /skill:celebrity-embedding <name>
 type: prompt
 arguments:
@@ -23,7 +23,7 @@ sections of `embedding-training.md` before starting.
 
 Variable conventions (used in later steps):
 - `slug` = `$celeb` lowercased, spaces and hyphens replaced with `_`
-- Candidate pool `train/<slug>`; curated set `train/<slug>_24`; logs `textual_inversion/<emb>`
+- Candidate pool `train/<slug>`; curated set `train/<slug>_32`; logs `textual_inversion/<emb>`
 - Final embedding `models/embeddings/<emb>.pt` (if it exists, pick another `--name` instead of overwriting)
 
 ## 0. Preparation and constraints
@@ -67,7 +67,7 @@ View `train/<slug>/_review/identity_check.jpg` (red boxes are suspected non-targ
 `_review/suspects/`). Threshold defaults to 0.30; if other people or occluded images remain, just don't
 pick them in step 3.
 
-## 3. Curate 24 images
+## 3. Curate at least 32 images
 
 Use `ReadMediaFile` to view `_review/contact_sheet.jpg`, and look at individual originals when needed.
 Selection criteria (quality over quantity):
@@ -76,19 +76,21 @@ Selection criteria (quality over quantity):
 - Exclude: sunglasses/heavy occlusion, heavy-makeup studio and heavily filtered magazine shots, watermarks,
   multiple people, blur, duplicates.
 
-Copy the 24 selected images to `train/<slug>_24/`, renumbered `001.jpg` … `024.jpg` (**only jpg in the root**,
-A1111 training reads the root only; no `.txt` captions). Also write `sources.csv` (columns:
-`file,src,orig_file,source_url,asset_id`) and `contact_sheet.jpg` into `train/<slug>_24/_review/`.
-Count must be a multiple of 3: 24 images with `--gradient-step 8`, 15 with 5, 30 with 10; for any
-other count use `--batch-size 1 --gradient-step <N>`.
+Pick **at least 32 images** (24 tested clearly worse than 32/40; default 32). Copy them to `train/<slug>_32/`,
+renumbered `001.jpg` … `032.jpg` (**only jpg in the root**, A1111 training reads the root only; no `.txt`
+captions). Also write `sources.csv` (columns: `file,src,orig_file,source_url,asset_id`) and
+`contact_sheet.jpg` into `train/<slug>_32/_review/`.
+Keep `--batch-size × --gradient-step = image count` so one optimizer step = one epoch: 24 → `3×8`,
+32 → `4×8`, 40 → `5×8` (e.g. 15 → `3×5`, 30 → `3×10`); for any other count use
+`--batch-size 1 --gradient-step <N>`.
 
 ## 4. Train (validated default recipe)
 
 ```bash
 venv/Scripts/python.exe -u tools/train_embedding.py \
-    --name <emb> --data train/<slug>_24 --vectors 4 \
+    --name <emb> --data train/<slug>_32 --vectors 4 \
     --ckpt models/Stable-diffusion/v1-5-pruned-emaonly.safetensors \
-    --batch-size 3 --gradient-step 8 --steps 150 --lr 0.004 \
+    --batch-size 4 --gradient-step 8 --steps 150 --lr 0.004 \
     --template subject.txt --latent-sampling deterministic \
     --save-every 25 --image-every 25 --log-dir textual_inversion/<emb> \
     > tmp/train_<emb>.log 2>&1
@@ -101,10 +103,11 @@ venv/Scripts/python.exe -u tools/train_embedding.py \
   `Error training embedding`.
 - Intermediate checkpoints: `textual_inversion/<emb>/<YYYY-MM-DD>/<emb>/embeddings/<emb>-{25,50,75,100,125,150}.pt`.
   If the run was killed early, keep the checkpoints already saved and sample them before deciding to retrain.
-- When to deviate from the default recipe: only under budget/VRAM limits or at user request; with many images
-  (30+) use `--vectors 8`, `--steps 180–250`; short recipes stay without captions. `--lr` also accepts
+- When to deviate from the default recipe: only under budget/VRAM limits or at user request; with larger sets
+  (40+) use `--vectors 8`, `--steps 180–250`; short recipes stay without captions. `--lr` also accepts
   staged syntax, e.g. `--lr "0.004:150,0.002:300"` (constant until step 150, then 0.002 until 300).
-- Parameter variants measured on the same 24 images / native base (details in `docs/embedding-training.md`):
+- Parameter variants measured on the original 24-image set / native base (details in
+  `docs/embedding-training.md`):
 
   | Variant | Change from default | Time | Norm | Effect |
   | --- | --- | --- | --- | --- |

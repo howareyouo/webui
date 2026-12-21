@@ -1,9 +1,9 @@
 import os
+import copy
 import numpy as np
 import PIL
 import torch
 from torch.utils.data import Dataset, DataLoader, Sampler
-from torchvision import transforms
 from collections import defaultdict
 from random import shuffle, choices
 
@@ -35,7 +35,7 @@ class PersonalizedBase(Dataset):
 
         self.placeholder_token = placeholder_token
 
-        self.flip = transforms.RandomHorizontalFlip(p=flip_p)
+        self.flip_p = flip_p
 
         self.dataset = []
 
@@ -169,6 +169,10 @@ class PersonalizedBase(Dataset):
             entry.cond_text = self.create_text(entry.filename_text)
         if self.latent_sampling_method == "random":
             entry.latent_sample = shared.sd_model.get_first_stage_encoding(entry.latent_dist).to(devices.cpu)
+        if self.flip_p > 0 and random.random() < self.flip_p:
+            # flip on the cached latent (cheap) but copy first so the cache stays intact
+            entry = copy.copy(entry)
+            entry.latent_sample = torch.flip(entry.latent_sample, dims=[-1])
         return entry
 
 

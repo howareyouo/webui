@@ -48,10 +48,13 @@ class LearnScheduleIterator:
 
 
 class LearnRateScheduler:
-    def __init__(self, learn_rate, max_steps, cur_step=0, verbose=True):
+    def __init__(self, learn_rate, max_steps, cur_step=0, verbose=True, warmup_steps=0):
         self.schedules = LearnScheduleIterator(learn_rate, max_steps, cur_step)
         (self.learn_rate,  self.end_step) = next(self.schedules)
         self.verbose = verbose
+        # linear warmup: ramp from ~0 up to the first scheduled rate over `warmup_steps` steps
+        self.warmup_steps = max(0, int(warmup_steps))
+        self.base_learn_rate = self.learn_rate
 
         if self.verbose:
             print(f'Training at rate of {self.learn_rate} until step {self.end_step}')
@@ -70,6 +73,11 @@ class LearnRateScheduler:
         return True
 
     def apply(self, optimizer, step_number):
+        if self.warmup_steps and step_number < self.warmup_steps:
+            for pg in optimizer.param_groups:
+                pg['lr'] = self.base_learn_rate * (step_number + 1) / self.warmup_steps
+            return
+
         if not self.step(step_number):
             return
 

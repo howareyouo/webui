@@ -3,15 +3,18 @@
 This document locks in the experience below so that the next time we train an embedding for anyone,
 the first run produces a usable file:
 
-- **Default recipe (validated 2026-12-20)**: 24 curated images, 4 vectors, 150 steps, lr 0.004,
-  base model is the already-downloaded native `models/Stable-diffusion/v1-5-pruned-emaonly.safetensors`.
-  `krystal_jung_v15`, trained with this recipe, produces natural realistic faces on 4 base models and
-  3 seeds, better than `krystal_jung_mv4` trained on darkphoenix (the latter is clearly stylized under the
-  same parameters). New people use native base + this style by default.
-  **Identity caveat (measured 2026-12-21)**: an ArcFace check on the five variants showed `v15` has the
-  weakest likeness to the source set (mean 0.147 cosine to the dataset centroid vs 0.389 for `v10d400`);
-  the same 24/4/150 recipe with `--lr 0.005` (`krystal_jung_lr005`) is the better default at the same
-  ~7 min cost, and `v10d400` is the strongest-likeness option (details in "Parameter variants").
+- **Default recipe (image count raised to 32 on 2026-12-21)**: at least 32 curated images, 4 vectors,
+  150 steps, lr 0.004, base model is the already-downloaded native
+  `models/Stable-diffusion/v1-5-pruned-emaonly.safetensors`. The 24-image version of this recipe was
+  validated 2026-12-20 (`krystal_jung_v15`): natural realistic faces on 4 base models and 3 seeds, better
+  than `krystal_jung_mv4` trained on darkphoenix (clearly stylized under the same parameters). A later
+  side-by-side test (2026-12-21) showed 24 images clearly worse than 32/40, so the default minimum is now
+  32 (32 images → `--batch-size 4 --gradient-step 8`). New people use native base + this style by default.
+  **Identity caveat (measured 2026-12-21, on the original 24-image set)**: an ArcFace check on the five
+  variants showed `v15` has the weakest likeness to the source set (mean 0.147 cosine to the dataset
+  centroid vs 0.389 for `v10d400`); the same 24/4/150 recipe with `--lr 0.005` (`krystal_jung_lr005`) is
+  the better default at the same ~7 min cost, and `v10d400` is the strongest-likeness option (details in
+  "Parameter variants").
 - **Training acceleration (measured 2026-12-20, on by default)**: xformers + SDP + channels_last,
   ~3.4 s/step (baseline 11.4 s/step, 150 steps ~7–8 min end-to-end); before training it detects
   7860/7861 and asks you to close a running UI first (waits up to 120 seconds).
@@ -23,7 +26,7 @@ the first run produces a usable file:
   Recipe families in the archive, reusable commands and the full profile table are in the standalone doc
   [`celebrity-training-methods.md`](celebrity-training-methods.md).
 
-To reach the quality of the celebrity batch, use "curate 24 from a large set + 4 vectors + 150-step short
+To reach the quality of the celebrity batch, use "curate at least 32 from a large set + 4 vectors + 150-step short
 training + `subject.txt`"; the rest of this doc lists other high-rated routes such as 8 vectors, long
 training and LoRA.
 
@@ -92,7 +95,7 @@ Reusable conclusions from these top-voted profiles:
   130-step version looks older — short training must keep intermediate checkpoints (locally saved every
   15–25 steps) and compare each one.
 
-## Default recipe: celebrity-style multi-vector short training (validated as v15; use `--lr 0.005` per identity check)
+## Default recipe: celebrity-style multi-vector short training (validated as v15 on 24 images; default now ≥32; use `--lr 0.005` per identity check)
 
 ### Measured 2026-12-20: `krystal_jung_mv4` (darkphoenix version, kept as alternative)
 
@@ -160,7 +163,7 @@ Lessons:
 
 - `--vectors 4` is the parameter with the biggest gain over the single-vector baseline, output `(4, 768)`
   (the celebrity archive also has 8-vector versions).
-- First round keeps the caption-less `subject.txt`: 24 curated jpgs are enough, no need to write `.txt`
+- First round keeps the caption-less `subject.txt`: ≥32 curated jpgs by default (24 measured worse), no need to write `.txt`
   first.
 - Save intermediate `.pt` every 15–25 steps, pick the step that looks most like the person and copy it over
   `models/embeddings/<name>.pt`; short recipes cap at 140–200 steps, don't copy the 2400-step single-vector
@@ -169,8 +172,9 @@ Lessons:
   `krystal_jung_mv4b`, stopped at 80/150 steps, never validated, not recommended; new people start with the
   caption-less default recipe.
 - `PersonalizedBase` clamps `gradient_step` to `min(gradient_step, N // batch_size)`, so with
-  `--batch-size 3 --gradient-step N//3` each optimizer step is exactly 1 epoch (with 15 images even setting
-  15 only takes effect as 5; 30 images → 10). When N isn't a multiple of 3 use `--batch-size 1 --gradient-step N`.
+  `batch × gradient-step = N` (e.g. 24 → `3×8`, 32 → `4×8`, 40 → `5×8`) each optimizer step is exactly 1
+  epoch (with 15 images even setting 15 only takes effect as 5; 30 images → 10). When N isn't a multiple of
+  the chosen batch size use `--batch-size 1 --gradient-step N`.
 
 ### Parameter variants (measured 2026-12-20 on `krystal_jung`)
 
@@ -225,19 +229,20 @@ exit 0; each keeps 25-step checkpoints under `textual_inversion/<name>/2026-12-2
 venv/Scripts/python.exe tools/celebrity_dataset/build_dataset.py "Person Name" \
     --out train/person --queries "..." --count 80
 
-# 2. Identity quarantine + manual curation: keep only the 24 sharpest, multi-angle natural-light
+# 2. Identity quarantine + manual curation: keep at least 32 of the sharpest, multi-angle natural-light
 #    frontal/half-profile closeups in root, move the rest to a subdir (A1111 training reads root only);
-#    pick N as a multiple of 3 for batch 3
+#    keep batch × gradient-step = image count (32 → batch 4 × gradient-step 8)
 venv/Scripts/python.exe tools/celebrity_dataset/check_identity.py train/person --quarantine
 
-# 3. Train (24 images example; for 15 images change --gradient-step to 5)
+# 3. Train (32 images example: batch 4 × gradient-step 8 = 32; keep batch × gradient-step = image count,
+#    e.g. 24 → batch 3, 40 → batch 5)
 #    Use native v1-5-pruned-emaonly (measured more natural than darkphoenix); other realistic models work too
 #    Close the WebUI first: the script detects 7860/7861 and waits up to 120 s, then aborts
 #    Acceleration (xattention) is on by default, no extra flags needed
 venv/Scripts/python.exe tools/train_embedding.py \
     --name person_name --data train/person --vectors 4 \
     --ckpt models/Stable-diffusion/v1-5-pruned-emaonly.safetensors \
-    --batch-size 3 --gradient-step 8 --steps 150 --lr 0.004 \
+    --batch-size 4 --gradient-step 8 --steps 150 --lr 0.004 \
     --template subject.txt --latent-sampling deterministic \
     --save-every 25 --image-every 25 --log-dir textual_inversion/person_jg
 
@@ -268,9 +273,10 @@ use it only when every image has a non-identity description.
    0.25%, so locally the gap is tiny; use it to retrain when the file is to be shared or used across unknown
    model versions.
 2. **8 vectors / 30–40 images**: in the celebrity archive 80 SD1.5 `.pt` files are mostly 2–10 vectors (max 50),
-   and there are `(8, 768)` outputs. With more images use `--vectors 8`, `--gradient-step N//3`, 180–250 steps;
-   or constant then decay: `--lr "0.004:150, 0.001:100"`. Measured `krystal_jung_v8` (24 images, 8 vectors,
-   150 steps) finished in 7.0 min at norm 1.37 with stronger likeness; see "Parameter variants" above.
+   and there are `(8, 768)` outputs. With more images use `--vectors 8`, `batch × gradient-step = image count`
+   (e.g. 40 → `--batch-size 5 --gradient-step 8`), 180–250 steps; or constant then decay: `--lr "0.004:150, 0.001:100"`.
+   Measured `krystal_jung_v8` (24 images, 8 vectors, 150 steps) finished in 7.0 min at norm 1.37 with
+   stronger likeness; see "Parameter variants" above.
 3. **Classic long-training recipe (high votes, but takes several times longer than short training)**: 2–10
    vectors, 15–40 images, 1000–8000 steps, `lr 0.002–0.005`. Top-voted celebrity samples: `koh_amberheard`
    (589 votes, 8000 steps, 10 vectors), `eliol69` (503 votes, 2999 steps, 12 vectors), `emmastone` (369 votes,
@@ -301,7 +307,7 @@ Long training reaches per-vector norm 5–12; use it when the short recipe isn't
    and larger files. For embedding use cases try routes 1–4 above first.
 6. **Data-side gains usually beat tuning**: pre-filter a large set by sharpness/face ratio/similarity, then
    manually re-pick, excluding heavy filters, heavy-makeup studio shots, occlusion and duplicates; keep
-   natural light, multiple angles, different expressions; ~24 images is enough for the training set.
+   natural light, multiple angles, different expressions; ≥32 images is the default training-set size (24 measured clearly worse than 32/40).
 
 ## Baseline workflow: krystal_jung (292 images, single vector, 2400 steps)
 
@@ -469,7 +475,7 @@ Before loading the model the script checks whether 127.0.0.1:7860 / 127.0.0.1:78
    subdirectories (`_review/`) are silently skipped as bad images; `sources.csv` is skipped too. So quarantined
    images can stay in the subdir.
 8. **Short-recipe steps aren't image passes**: effective GA is clamped to `min(gradient_step, N // batch_size)`;
-   with `batch 3 + gradient-step N//3` 1 step = 1 epoch. Copying krystal's 2400 steps onto a 15-image set equals
+   with `batch × gradient-step = N` 1 step = 1 epoch. Copying krystal's 2400 steps onto a 15-image set equals
    thousands of epochs, guaranteed overfit (unless that face lookup-table effect is what you want).
 9. **Don't regress training acceleration**: `training_xattention_optimizations` defaults to False in A1111, and
    a standalone process not passing `--xformers` is blocked by `import_hook.py`; missing either degrades from
@@ -505,7 +511,7 @@ trigger synchronous loading of `shared.sd_model`, call training or sampling.
 - `--name` / `--data`: embedding name (writes `models/embeddings/<name>.pt`) and dataset directory.
 - `--vectors`: vectors per token (default 1); celebrity-style short training uses 4 (or 8).
 - `--batch-size` / `--gradient-step`: effective GA clamped to `min(gradient-step, N // batch-size)`;
-  short recipe `batch 3 + gradient-step N//3` gives 1 step = 1 epoch.
+  short recipe keeps `batch × gradient-step = N` (e.g. 32 → `batch 4 × gradient-step 8`) so 1 step = 1 epoch.
 - `--steps` / `--lr`: `--lr` supports staged syntax `"0.005:100, 0.0005:1000, 0.0001"` (see `learn_schedule.py`).
 - `--template`: `subject.txt` or `subject_filewords.txt` (the latter needs same-named `.txt` labels per image).
 - `--latent-sampling`: `once` (default, pre-encode once) / `deterministic` (JG recipe).

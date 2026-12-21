@@ -1,8 +1,9 @@
-import base64
 import io
 import time
+from urllib.parse import urlencode
 
 import gradio as gr
+from fastapi import Response
 from pydantic import BaseModel, Field
 
 from modules.shared import opts
@@ -68,13 +69,71 @@ class ProgressResponse(BaseModel):
     completed: bool = Field(title="Whether the task has already finished")
     progress: float | None = Field(default=None, title="Progress", description="The progress with a range of 0 to 1")
     eta: float | None = Field(default=None, title="ETA in secs")
-    live_preview: str | None = Field(default=None, title="Live preview image", description="Current live preview; a data: uri")
+    live_preview: str | None = Field(default=None, title="Live preview image", description="URL to fetch the current live preview from /internal/live-preview")
     id_live_preview: int | None = Field(default=None, title="Live preview image ID", description="Send this together with next request to prevent receiving same image")
     textinfo: str | None = Field(default=None, title="Info text", description="Info text used by WebUI.")
 
 
+_LIVE_PREVIEW_MEDIA_TYPES = {"png": "image/png", "jpeg": "image/jpeg", "webp": "image/webp"}
+_live_preview_cache = {}
+_live_preview_cache_limit = 8
+
+
+def _encode_live_preview(image):
+    buffered = io.BytesIO()
+
+    if opts.live_previews_image_format == "png":
+        # using optimize for large images takes an enormous amount of time
+        if max(*image.size) <= 256:
+            save_kwargs = {"optimize": True}
+        else:
+            save_kwargs = {"optimize": False, "compress_level": 1}
+    else:
+        save_kwargs = {}
+
+    image.save(buffered, format=opts.live_previews_image_format, **save_kwargs)
+    return buffered.getvalue()
+
+
+def _live_preview_url(id_task, id_live_preview):
+    return "./internal/live-preview?" + urlencode({"id_task": id_task, "v": id_live_preview})
+
+
+def get_live_preview(id_task: str | None = None):
+    """Serve the current live preview as raw image bytes.
+
+    The polling endpoint only hands out a URL to this route, so the expensive
+    image encoding and transfer happen once per preview update and are cached by
+    the browser, instead of being base64-inlined into every progress response.
+    """
+    if not opts.live_previews_enable:
+        return Response(status_code=204)
+    if id_task is not None and id_task != current_task:
+        return Response(status_code=204)
+
+    image = shared.state.current_image
+    if image is None:
+        return Response(status_code=204)
+
+    id_live_preview = shared.state.id_live_preview
+    cache_key = (id_task, id_live_preview)
+    data = _live_preview_cache.get(cache_key)
+    if data is None:
+        data = _encode_live_preview(image)
+        if len(_live_preview_cache) >= _live_preview_cache_limit:
+            _live_preview_cache.clear()
+        _live_preview_cache[cache_key] = data
+
+    return Response(
+        content=data,
+        media_type=_LIVE_PREVIEW_MEDIA_TYPES.get(opts.live_previews_image_format, "image/png"),
+        headers={"Cache-Control": "private, max-age=60", "ETag": f'"{id_task}-{id_live_preview}"'},
+    )
+
+
 def setup_progress_api(app):
     app.add_api_route("/internal/pending-tasks", get_pending_tasks, methods=["GET"])
+    app.add_api_route("/internal/live-preview", get_live_preview, methods=["GET"])
     return app.add_api_route("/internal/progress", progressapi, methods=["POST"], response_model=ProgressResponse)
 
 
@@ -118,25 +177,9 @@ def progressapi(req: ProgressRequest):
 
     if opts.live_previews_enable and req.live_preview:
         shared.state.set_current_image()
-        if shared.state.id_live_preview != req.id_live_preview:
-            image = shared.state.current_image
-            if image is not None:
-                buffered = io.BytesIO()
-
-                if opts.live_previews_image_format == "png":
-                    # using optimize for large images takes an enormous amount of time
-                    if max(*image.size) <= 256:
-                        save_kwargs = {"optimize": True}
-                    else:
-                        save_kwargs = {"optimize": False, "compress_level": 1}
-
-                else:
-                    save_kwargs = {}
-
-                image.save(buffered, format=opts.live_previews_image_format, **save_kwargs)
-                base64_image = base64.b64encode(buffered.getvalue()).decode('ascii')
-                live_preview = f"data:image/{opts.live_previews_image_format};base64,{base64_image}"
-                id_live_preview = shared.state.id_live_preview
+        id_live_preview = shared.state.id_live_preview
+        if shared.state.id_live_preview != req.id_live_preview and shared.state.current_image is not None:
+            live_preview = _live_preview_url(req.id_task, id_live_preview)
 
     return ProgressResponse(active=active, queued=queued, completed=completed, progress=progress, eta=eta, live_preview=live_preview, id_live_preview=id_live_preview, textinfo=shared.state.textinfo)
 

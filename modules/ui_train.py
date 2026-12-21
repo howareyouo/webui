@@ -22,7 +22,7 @@ def create_ui(dummy_component, txt2img_preview_params):
                 with gr.Tab(label="Create embedding", id="create_embedding"):
                     new_embedding_name = gr.Textbox(label="Name", elem_id="train_new_embedding_name")
                     initialization_text = gr.Textbox(label="Initialization text", value="*", elem_id="train_initialization_text")
-                    nvpt = gr.Slider(label="Number of vectors per token", minimum=1, maximum=75, step=1, value=1, elem_id="train_nvpt")
+                    nvpt = gr.Slider(label="Number of vectors per token", minimum=1, maximum=75, step=1, value=5, elem_id="train_nvpt")
                     overwrite_old_embedding = gr.Checkbox(value=False, label="Overwrite Old Embedding", elem_id="train_overwrite_old_embedding")
 
                     with gr.Row():
@@ -54,7 +54,11 @@ def create_ui(dummy_component, txt2img_preview_params):
                     return sorted(textual_inversion.textual_inversion_templates)
 
                 with gr.Tab(label="Train", id="train"):
-                    gr.HTML(value="<p style='margin-bottom: 0.7em'>Train an embedding or Hypernetwork; you must specify a directory with a set of 1:1 ratio images <a href=\"https://github.com/AUTOMATIC1111/stable-diffusion-webui/wiki/Textual-Inversion\" style=\"font-weight:bold;\">[wiki]</a></p>")
+                    gr.HTML(value="<p style='margin-bottom: 0.7em'>Train an embedding or Hypernetwork; you must specify a directory with a set of 1:1 ratio images <a href=\"https://github.com/AUTOMATIC1111/stable-diffusion-webui/wiki/Textual-Inversion\" style=\"font-weight:bold;\">[wiki]</a></p>"
+                                   "<p style='margin-bottom: 0.7em; font-size: 0.9em; opacity: 0.85;'>"
+                                   "Recommended for a character embedding: 5 vectors per token, learning rate 0.002, about 4000 steps, "
+                                   "prompt template <b>subject.txt</b>, horizontal flip 0.5, LR warmup 100 steps. "
+                                   "Increase steps if underfit, lower learning rate if the result looks noisy.</p>")
                     with FormRow():
                         train_embedding_name = gr.Dropdown(label='Embedding', elem_id="train_embedding", choices=sorted(sd_hijack.model_hijack.embedding_db.word_embeddings.keys()))
                         create_refresh_button(train_embedding_name, sd_hijack.model_hijack.embedding_db.load_textual_inversion_embeddings, lambda: {"choices": sorted(sd_hijack.model_hijack.embedding_db.word_embeddings.keys())}, "refresh_train_embedding_name")
@@ -63,7 +67,7 @@ def create_ui(dummy_component, txt2img_preview_params):
                         create_refresh_button(train_hypernetwork_name, shared.reload_hypernetworks, lambda: {"choices": sorted(shared.hypernetworks)}, "refresh_train_hypernetwork_name")
 
                     with FormRow():
-                        embedding_learn_rate = gr.Textbox(label='Embedding Learning rate', placeholder="Embedding Learning rate", value="0.005", elem_id="train_embedding_learn_rate")
+                        embedding_learn_rate = gr.Textbox(label='Embedding Learning rate', placeholder="Embedding Learning rate", value="0.002", elem_id="train_embedding_learn_rate")
                         hypernetwork_learn_rate = gr.Textbox(label='Hypernetwork Learning rate', placeholder="Hypernetwork Learning rate", value="0.00001", elem_id="train_hypernetwork_learn_rate")
 
                     with FormRow():
@@ -78,13 +82,13 @@ def create_ui(dummy_component, txt2img_preview_params):
                     log_directory = gr.Textbox(label='Log directory', placeholder="Path to directory where to write outputs", value="textual_inversion", elem_id="train_log_directory")
 
                     with FormRow():
-                        template_file = gr.Dropdown(label='Prompt template', value="style_filewords.txt", elem_id="train_template_file", choices=get_textual_inversion_template_names())
+                        template_file = gr.Dropdown(label='Prompt template', value="subject.txt", elem_id="train_template_file", choices=get_textual_inversion_template_names())
                         create_refresh_button(template_file, textual_inversion.list_textual_inversion_templates, lambda: {"choices": get_textual_inversion_template_names()}, "refrsh_train_template_file")
 
                     training_width = gr.Slider(minimum=64, maximum=2048, step=8, label="Width", value=512, elem_id="train_training_width")
                     training_height = gr.Slider(minimum=64, maximum=2048, step=8, label="Height", value=512, elem_id="train_training_height")
                     varsize = gr.Checkbox(label="Do not resize images", value=False, elem_id="train_varsize")
-                    steps = gr.Number(label='Max steps', value=100000, precision=0, elem_id="train_steps")
+                    steps = gr.Number(label='Max steps', value=4000, precision=0, elem_id="train_steps")
 
                     with FormRow():
                         create_image_every = gr.Number(label='Save an image to log directory every N steps, 0 to disable', value=500, precision=0, elem_id="train_create_image_every")
@@ -99,6 +103,10 @@ def create_ui(dummy_component, txt2img_preview_params):
                     tag_drop_out = gr.Slider(minimum=0, maximum=1, step=.1, label="Drop out tags when creating prompts.", value=0, elem_id="train_tag_drop_out")
 
                     latent_sampling_method = gr.Radio(label='Choose latent sampling method', value="once", choices=['once', 'deterministic', 'random'], elem_id="train_latent_sampling_method")
+
+                    with FormRow():
+                        embedding_flip_p = gr.Slider(minimum=0, maximum=1, step=0.05, label="Horizontal flip augmentation (0 = off)", value=0.5, elem_id="train_embedding_flip_p")
+                        embedding_lr_warmup = gr.Number(label='Embedding LR warmup steps (0 = off)', value=100, precision=0, elem_id="train_embedding_lr_warmup")
 
                     with gr.Row():
                         train_embedding = gr.Button(value="Train Embedding", variant='primary', elem_id="train_train_embedding")
@@ -177,6 +185,8 @@ def create_ui(dummy_component, txt2img_preview_params):
                 save_image_with_stored_embedding,
                 preview_from_txt2img,
                 *txt2img_preview_params,
+                embedding_flip_p,
+                embedding_lr_warmup,
             ],
             outputs=[
                 ti_output,

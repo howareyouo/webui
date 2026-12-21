@@ -17,6 +17,7 @@ document.addEventListener('click', async function (event) {
         event.preventDefault();
         const root = document.querySelector('#txt2img_prompt_analyze_output');
         if (!root) return;
+        const ids = uiIds.tab('txt2img');
         const blocks = root.querySelectorAll('.prompt-analyze-optimized-block');
         let applied = false;
         for (const block of blocks) {

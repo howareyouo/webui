@@ -1,6 +1,10 @@
 """Face detection (mediapipe) and yaw/multi-face checking (InsightFace)."""
 
+from pathlib import Path
+
 import numpy as np
+
+INSIGHTFACE_ROOT = str(Path(__file__).resolve().parents[2] / ".insightface")
 
 
 def make_detector():
@@ -17,7 +21,7 @@ def make_pose_checker(model):
     except ImportError:
         print("[pose] insightface missing, pose filter disabled")
         return None
-    app = FaceAnalysis(name=model, providers=["CPUExecutionProvider"])
+    app = FaceAnalysis(name=model, root=INSIGHTFACE_ROOT, providers=["CPUExecutionProvider"])
     app.prepare(ctx_id=-1, det_size=(640, 640), det_thresh=0.4)
     return app
 

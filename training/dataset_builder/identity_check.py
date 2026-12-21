@@ -8,6 +8,8 @@ import numpy as np
 from PIL import Image, ImageDraw
 from insightface.app import FaceAnalysis
 
+from .face_ops import INSIGHTFACE_ROOT
+
 
 def load_embeddings(paths, app):
     embs = []
@@ -48,7 +50,7 @@ def main():
         raise SystemExit(f"no .jpg files in {args.dataset}")
 
     print(f"loading {args.model} ...")
-    app = FaceAnalysis(name=args.model, providers=["CPUExecutionProvider"])
+    app = FaceAnalysis(name=args.model, root=INSIGHTFACE_ROOT, providers=["CPUExecutionProvider"])
     app.prepare(ctx_id=-1, det_size=(640, 640), det_thresh=args.det_thresh)
     embs = load_embeddings(paths, app)
 

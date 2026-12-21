@@ -72,6 +72,9 @@ bash training/train_batch.sh
 
 ## Hard constraints
 
+- **InsightFace models live in the project**: `~/.insightface` is not used; both `face_ops.py` and
+  `identity_check.py` pass `root=INSIGHTFACE_ROOT` (project-root `.insightface/`, git-ignored) to
+  `FaceAnalysis`, so any missing model pack downloads there.
 - **Console encoding**: on Windows stdout is cp1252, so any log containing non-ASCII (query terms,
   URLs) must go through `qdisp()`, otherwise the script crashes.
 - **Wikimedia**: `gsrlimit=20`; setting it to 50 triggers CirrusSearch too busy.

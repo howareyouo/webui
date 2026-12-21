@@ -4,7 +4,7 @@ Usage:
     venv/Scripts/python.exe training/check_identity.py training/datasets/krystal_jung
     venv/Scripts/python.exe training/check_identity.py training/datasets/krystal_jung --threshold 0.30 --quarantine
 
-On first use InsightFace downloads a recognition model into ~/.insightface/models
+On first use InsightFace downloads a recognition model into the project's .insightface/models
 (buffalo_s ~128 MB, buffalo_l ~280 MB).
 
 Outputs in <dataset>/_review/:

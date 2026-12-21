@@ -48,8 +48,8 @@ def initialize():
     from modules import styles
     shared.prompt_styles = styles.StyleDatabase(shared.styles_filename)
 
-    from modules import interrogate
-    shared.interrogator = interrogate.InterrogateModels("interrogate")
+    from modules import interrogate, paths
+    shared.interrogator = interrogate.InterrogateModels(os.path.join(paths.models_path, "interrogate"))
 
     from modules import shared_total_tqdm
     shared.total_tqdm = shared_total_tqdm.TotalTQDM()

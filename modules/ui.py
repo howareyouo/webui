@@ -9,7 +9,7 @@ from PIL import Image, PngImagePlugin  # noqa: F401
 from modules.call_queue import wrap_gradio_gpu_call, wrap_queued_call, wrap_gradio_call, wrap_gradio_call_no_job # noqa: F401
 
 from modules import gradio_extensons, sd_schedulers  # noqa: F401
-from modules import script_callbacks, ui_extensions, ui_common, ui_postprocessing, ui_loadsave, ui_settings, ui_checkpoint_merger, scripts, ui_generation_tab, ui_js, ui_pnginfo, ui_train
+from modules import script_callbacks, ui_extensions, ui_common, ui_postprocessing, ui_loadsave, ui_settings, ui_checkpoint_merger, scripts, ui_generation_tab, ui_js, ui_pnginfo
 from modules.ui_common import create_refresh_button  # noqa: F401
 from modules.paths import script_path
 from modules.ui_gradio_extensions import reload_javascript
@@ -116,7 +116,6 @@ def create_ui():
     )
     txt2img_interface = txt2img_tab.interface
     txt2img_paste_fields = txt2img_tab.exports["paste_fields"]
-    txt2img_preview_params = txt2img_tab.exports["preview_params"]
 
     img2img_tab = ui_generation_tab.create_generation_tab(
         is_img2img=True,
@@ -139,8 +138,6 @@ def create_ui():
 
     modelmerger_ui = ui_checkpoint_merger.UiCheckpointMerger()
 
-    train_interface = ui_train.create_ui(dummy_component, txt2img_preview_params)
-
     loadsave = ui_loadsave.UiLoadsave(cmd_opts.ui_config_file)
     ui_settings_from_file = loadsave.ui_settings.copy()
 
@@ -151,7 +148,6 @@ def create_ui():
     register_tab(extras_interface, "Extras", "extras")
     register_tab(pnginfo_interface, "PNG Info", "pnginfo")
     register_tab(modelmerger_ui.blocks, "Checkpoint Merger", "modelmerger")
-    register_tab(train_interface, "Train", "train")
 
     # extensions return the same (component, label, elem_id) tuples from script_callbacks.on_ui_tabs
     for tab in script_callbacks.ui_tabs_callback():

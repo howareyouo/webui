@@ -22,7 +22,7 @@ __pycache__
 /user.css
 notification.mp3
 /SwinIR
-/textual_inversion
+/training/logs
 /extensions
 /test/stdout.txt
 /test/stderr.txt
@@ -33,5 +33,5 @@ notification.mp3
 /package-lock.json
 /.coverage*
 /cache
-/train
+/training/datasets
 trace.json

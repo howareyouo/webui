@@ -72,7 +72,7 @@ class UserMetadataEditor:
 
         self.html_status = gr.HTML(elem_classes="edit-user-metadata-status")
 
-        self.button_cancel.click(fn=None, _js=ui_js.close_popup())
+        self.button_cancel.click(fn=None, js=ui_js.close_popup())
 
     def get_card_html(self, name):
         item = self.page.find_item(name, {})
@@ -163,7 +163,7 @@ class UserMetadataEditor:
     def setup_save_handler(self, button, func, components):
         button\
             .click(fn=func, inputs=[self.edit_name_input, *components], outputs=[])\
-            .then(fn=None, _js=ui_js.extra_networks_close_popup_and_refresh_single_card(self.page.name, self.tabname, self.page.extra_networks_tabname), inputs=[self.edit_name_input], outputs=[])
+            .then(fn=None, js=ui_js.extra_networks_close_popup_and_refresh_single_card(self.page.name, self.tabname, self.page.extra_networks_tabname), inputs=[self.edit_name_input], outputs=[])
 
     def create_extra_fields(self):
         for field in self.extra_fields:
@@ -191,7 +191,7 @@ class UserMetadataEditor:
         self.setup_save_handler(self.button_save, self.save_user_metadata, [self.edit_description, self.edit_notes, *self.extra_field_components])
 
     def create_ui(self):
-        with gr.Box(visible=False, elem_id=self.id_part, elem_classes="edit-user-metadata") as box:
+        with gr.Group(visible=False, elem_id=self.id_part, elem_classes="edit-user-metadata") as box:
             self.box = box
 
             self.edit_name_input = gr.Textbox("Edit user metadata card id", visible=False, elem_id=f"{self.id_part}_name")
@@ -220,12 +220,12 @@ class UserMetadataEditor:
     def setup_ui(self, gallery):
         self.button_replace_preview.click(
             fn=self.save_preview,
-            _js=ui_js.selected_gallery_index_id(self.tabname + '_gallery_container'),
+            js=ui_js.selected_gallery_index_id(self.tabname + '_gallery_container'),
             inputs=[self.edit_name_input, gallery, self.edit_name_input],
             outputs=[self.html_preview, self.html_status]
         ).then(
             fn=None,
-            _js=ui_js.extra_networks_refresh_single_card(self.page.name, self.tabname, self.page.extra_networks_tabname),
+            js=ui_js.extra_networks_refresh_single_card(self.page.name, self.tabname, self.page.extra_networks_tabname),
             inputs=[self.edit_name_input],
             outputs=[]
         )

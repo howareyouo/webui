@@ -131,7 +131,7 @@ def analyze(prompt, negative_prompt=""):
 
 def create_prompt_analyzer_ui(button, prompt_component, negative_prompt_component):
     """Dialog and the wiring that fills it on button click."""
-    with gr.Box(elem_id=DIALOG_ID, elem_classes="popup-dialog prompt-analyze-dialog") as dialog:
+    with gr.Group(elem_id=DIALOG_ID, elem_classes="popup-dialog prompt-analyze-dialog") as dialog:
         output = gr.HTML(elem_id=OUTPUT_ID, value="")
 
     dialog.visible = False
@@ -140,6 +140,6 @@ def create_prompt_analyzer_ui(button, prompt_component, negative_prompt_componen
         fn=analyze,
         inputs=[prompt_component, negative_prompt_component],
         outputs=[output, dialog],
-    ).then(fn=None, _js=ui_js.popup_id(DIALOG_ID))
+    ).then(fn=None, js=ui_js.popup_id(DIALOG_ID))
 
     return output

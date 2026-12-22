@@ -119,7 +119,7 @@ class Toprow:
                     shared.state.interrupt()
 
             self.skip.click(fn=shared.state.skip)
-            self.interrupt.click(fn=interrupt_function, _js=ui_js.show_submit_interrupting_placeholder(self.id_part))
+            self.interrupt.click(fn=interrupt_function, js=ui_js.show_submit_interrupting_placeholder(self.id_part))
             self.interrupting.click(fn=interrupt_function)
 
     def create_tools_row(self):
@@ -136,16 +136,20 @@ class Toprow:
                 self.button_interrogate = ToolButton('📎', tooltip='Interrogate CLIP - use CLIP neural network to create a text describing the image, and put it into the prompt field', elem_id="interrogate")
                 self.button_deepbooru = ToolButton('📦', tooltip='Interrogate DeepBooru - use DeepBooru neural network to create a text describing the image, and put it into the prompt field', elem_id="deepbooru")
 
-            self.restore_progress_button = ToolButton(value=restore_progress_symbol, elem_id=self.ids.restore_progress, visible=False, tooltip="Restore progress")
+            # Gradio 5 drops `visible=False` components from the DOM; this button is only a
+            # JS trigger target (restore progress), so keep it rendered but hidden.
+            self.restore_progress_button = ToolButton(value=restore_progress_symbol, elem_id=self.ids.restore_progress, visible="hidden", tooltip="Restore progress")
 
-            self.token_counter = gr.HTML(value="<span>0/75</span>", elem_id=self.ids.token_counter, elem_classes=["token-counter"], visible=False)
-            self.token_button = gr.Button(visible=False, elem_id=self.ids.token_button)
-            self.negative_token_counter = gr.HTML(value="<span>0/75</span>", elem_id=self.ids.negative_token_counter, elem_classes=["token-counter"], visible=False)
-            self.negative_token_button = gr.Button(visible=False, elem_id=self.ids.negative_token_button)
+            # Gradio 5 drops `visible=False` components from the DOM; JS (tokenCounters.js,
+            # prompt-bracket-checker.js) and the hidden trigger buttons need these elements present.
+            self.token_counter = gr.HTML(value="<span>0/75</span>", elem_id=self.ids.token_counter, elem_classes=["token-counter"], visible="hidden")
+            self.token_button = gr.Button(visible="hidden", elem_id=self.ids.token_button)
+            self.negative_token_counter = gr.HTML(value="<span>0/75</span>", elem_id=self.ids.negative_token_counter, elem_classes=["token-counter"], visible="hidden")
+            self.negative_token_button = gr.Button(visible="hidden", elem_id=self.ids.negative_token_button)
 
             self.clear_prompt_button.click(
                 fn=lambda *x: x,
-                _js=ui_js.confirm_clear_prompt(),
+                js=ui_js.confirm_clear_prompt(),
                 inputs=[self.prompt, self.negative_prompt],
                 outputs=[self.prompt, self.negative_prompt],
             )

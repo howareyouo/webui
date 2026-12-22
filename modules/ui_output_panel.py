@@ -20,7 +20,7 @@ def update_generation_info(generation_info, html_info, img_index):
 
 def _save_files(js_data, images, do_make_zip, index):
     fullfns, filename = ui_output_files.save_files(js_data, images, do_make_zip, index)
-    return gr.File.update(value=fullfns, visible=True), ui_common.plaintext_to_html(f"Saved: {filename}")
+    return gr.update(value=fullfns, visible=True), ui_common.plaintext_to_html(f"Saved: {filename}")
 
 
 @dataclasses.dataclass
@@ -94,7 +94,7 @@ def _wire_save_panel(tabname, res, save, save_zip):
             generation_info_button = gr.Button(visible=False, elem_id=ids.generation_info_button)
             generation_info_button.click(
                 fn=update_generation_info,
-                _js=ui_js.generation_info(),
+                js=ui_js.generation_info(),
                 inputs=[res.generation_info, res.infotext, res.infotext],
                 outputs=[res.infotext, res.infotext],
                 show_progress=False,
@@ -115,13 +115,13 @@ def _wire_save_panel(tabname, res, save, save_zip):
         )
 
         save.click(
-            _js=ui_js.save_image(),
+            js=ui_js.save_image(),
             show_progress=False,
             **save_kwargs,
         )
 
         save_zip.click(
-            _js=ui_js.save_image(zip_archive=True),
+            js=ui_js.save_image(zip_archive=True),
             **save_kwargs
         )
 
@@ -159,7 +159,7 @@ def mount(tabname, outdir, toprow=None):
 
                 open_folder_button.click(
                     fn=lambda images, index: _open_folder(shared.opts.outdir_samples or outdir, images, index),
-                    _js=ui_js.open_folder(),
+                    js=ui_js.open_folder(),
                     inputs=[
                         res.gallery,
                         open_folder_button,  # placeholder for index

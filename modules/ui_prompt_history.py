@@ -75,7 +75,7 @@ def toggle_pin_history_item(index: int):
 
 
 def create_prompt_history_ui(button):
-    with gr.Box(elem_id="txt2img_prompt_history_dialog", elem_classes="popup-dialog prompt-history-dialog") as dialog:
+    with gr.Group(elem_id="txt2img_prompt_history_dialog", elem_classes="popup-dialog prompt-history-dialog") as dialog:
         history_content = gr.HTML(elem_id="txt2img_prompt_history_content", value=render_history(prompt_history.get_recent_entries()))
 
     dialog.visible = False
@@ -102,4 +102,4 @@ def create_prompt_history_ui(button):
         fn=show_history,
         inputs=[],
         outputs=[history_content, dialog],
-    ).then(fn=None, _js=ui_js.popup_id("txt2img_prompt_history_dialog"))
+    ).then(fn=None, js=ui_js.popup_id("txt2img_prompt_history_dialog"))

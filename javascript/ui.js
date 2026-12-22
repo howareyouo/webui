@@ -223,7 +223,7 @@ function selectCheckpoint(name) {
 }
 
 function currentImg2imgSourceResolution(w, h, scaleBy) {
-    var img = $(`#${uiIds.tab('img2img').img2img_mode} > div[style="display: block;"] img`);
+    var img = $(`#${uiIds.tab('img2img').img2img_mode} > div:not([style*="display: none"]) img`);
     return img ? [img.naturalWidth, img.naturalHeight, scaleBy] : [0, 0, scaleBy];
 }
 

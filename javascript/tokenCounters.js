@@ -44,7 +44,11 @@ function recalculate_prompts_img2img() {
 function setupTokenCounting(id, id_counter, id_button) {
     var prompt = _(id);
     var counter = _(id_counter);
-    var textarea = $(`#${id} > label > textarea`);
+    var textarea = $(`#${id} textarea`);
+
+    if (!prompt || !counter || !textarea) {
+        return;
+    }
 
     if (counter.parentElement == prompt.parentElement) {
         return;
@@ -64,6 +68,7 @@ function setupTokenCounting(id, id_counter, id_button) {
 
 function toggleTokenCountingVisibility(id, id_counter, id_button) {
     var counter = _(id_counter);
+    if (!counter) return;
 
     counter.style.display = opts.disable_token_counters ? "none" : "block";
     counter.classList.toggle("token-counter-visible", !opts.disable_token_counters);

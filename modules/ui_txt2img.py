@@ -71,14 +71,14 @@ def build_txt2img_category(tab, category):
                     hr_resize_x = gr.Slider(minimum=0, maximum=2048, step=8, label="Resize width to", value=0, elem_id="txt2img_hr_resize_x")
                     hr_resize_y = gr.Slider(minimum=0, maximum=2048, step=8, label="Resize height to", value=0, elem_id="txt2img_hr_resize_y")
 
-                with FormRow(elem_id="txt2img_hires_fix_row3", variant="compact", visible=opts.hires_fix_show_sampler) as hr_sampler_container:
+                with FormRow(elem_id="txt2img_hires_fix_row3", variant="compact", visible="hidden" if not opts.hires_fix_show_sampler else True) as hr_sampler_container:
                     hr_checkpoint_name = gr.Dropdown(label='Checkpoint', elem_id="hr_checkpoint", choices=["Use same checkpoint"] + modules.sd_models.checkpoint_tiles(use_short=True), value="Use same checkpoint")
                     create_refresh_button(hr_checkpoint_name, modules.sd_models.list_models, lambda: {"choices": ["Use same checkpoint"] + modules.sd_models.checkpoint_tiles(use_short=True)}, "hr_checkpoint_refresh")
 
                     hr_sampler_name = gr.Dropdown(label='Hires sampling method', elem_id="hr_sampler", choices=["Use same sampler"] + sd_samplers.visible_sampler_names(), value="Use same sampler")
                     hr_scheduler = gr.Dropdown(label='Hires schedule type', elem_id="hr_scheduler", choices=["Use same scheduler"] + [x.label for x in sd_schedulers.schedulers], value="Use same scheduler")
 
-                with FormRow(elem_id="txt2img_hires_fix_row4", variant="compact", visible=opts.hires_fix_show_prompts) as hr_prompts_container:
+                with FormRow(elem_id="txt2img_hires_fix_row4", variant="compact", visible="hidden" if not opts.hires_fix_show_prompts else True) as hr_prompts_container:
                     with gr.Column(scale=80):
                         with gr.Row():
                             hr_prompt = gr.Textbox(label="Hires prompt", elem_id="hires_prompt", show_label=False, lines=3, placeholder="Prompt for hires fix pass.\nLeave empty to use the same prompt as in first pass.", elem_classes=["prompt"])
@@ -169,7 +169,7 @@ def wire_txt2img(tab):
         )
         event(
             None,
-            _js=ui_js.on_calc_resolution_hires(),
+            js=ui_js.on_calc_resolution_hires(),
             inputs=hr_resolution_preview_inputs,
             outputs=[],
             show_progress=False,
@@ -204,7 +204,7 @@ def wire_txt2img(tab):
 
     txt2img_args = dict(
         fn=wrap_gradio_gpu_call(modules.txt2img.txt2img, extra_outputs=[None, '', '']),
-        _js=ui_js.submit(),
+        js=ui_js.submit(),
         inputs=txt2img_inputs,
         outputs=txt2img_outputs,
         show_progress=False,
@@ -215,13 +215,13 @@ def wire_txt2img(tab):
 
     output_panel.button_upscale.click(
         fn=wrap_gradio_gpu_call(modules.txt2img.txt2img_upscale, extra_outputs=[None, '', '']),
-        _js=ui_js.submit_txt2img_upscale(),
+        js=ui_js.submit_txt2img_upscale(),
         inputs=txt2img_inputs[0:1] + [output_panel.gallery, dummy_component, output_panel.generation_info] + txt2img_inputs[1:],
         outputs=txt2img_outputs,
         show_progress=False,
     )
 
-    res_switch_btn.click(fn=None, _js=ui_js.switch_width_height("txt2img"), inputs=None, outputs=None, show_progress=False)
+    res_switch_btn.click(fn=None, js=ui_js.switch_width_height("txt2img"), inputs=None, outputs=None, show_progress=False)
 
     ui_generation_tab.wire_restore_progress(tab)
 

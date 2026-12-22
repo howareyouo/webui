@@ -15,10 +15,10 @@ def ordered_ui_categories():
 
 
 def create_override_settings_dropdown(tabname, row):
-    dropdown = gr.Dropdown([], label="Override settings", visible=False, elem_id=ui_ids.tab(tabname).override_settings, multiselect=True)
+    dropdown = gr.Dropdown([], label="Override settings", visible="hidden", elem_id=ui_ids.tab(tabname).override_settings, multiselect=True, allow_custom_value=True)
 
     dropdown.change(
-        fn=lambda x: gr.Dropdown.update(visible=bool(x)),
+        fn=lambda x: gr.update(visible=bool(x)),
         inputs=[dropdown],
         outputs=[dropdown],
     )
@@ -32,7 +32,7 @@ def wire_restore_progress(tab):
     toprow = tab.toprow
     toprow.restore_progress_button.click(
         fn=progress.restore_progress,
-        _js=ui_js.restore_progress(tab.tabname),
+        js=ui_js.restore_progress(tab.tabname),
         inputs=[tab.dummy_component],
         outputs=tab.output_panel.outputs(),
         show_progress=False,
@@ -77,7 +77,7 @@ def create_generation_tab(*, is_img2img: bool, build_category: Callable, wire: C
         toprow = ui_toprow.Toprow(is_img2img=is_img2img, is_compact=shared.opts.compact_prompt_box)
 
         if dummy_component is None:
-            dummy_component = gr.Label(visible=False)
+            dummy_component = gr.Textbox(visible=False)
 
         extra_tabs = gr.Tabs(elem_id=ui_ids.tab(tabname).extra_tabs, elem_classes=["extra-networks"])
         extra_tabs.__enter__()

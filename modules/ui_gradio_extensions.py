@@ -5,8 +5,16 @@ from modules import localization, shared, scripts, util
 from modules.paths import script_path, data_path
 
 
+def _api_prefix():
+    try:
+        from gradio.route_utils import API_PREFIX
+        return API_PREFIX
+    except Exception:
+        return ""
+
+
 def webpath(fn):
-    return f'file={util.truncate_path(fn)}?{os.path.getmtime(fn)}'
+    return f'{_api_prefix()}/file={util.truncate_path(fn)}?{os.path.getmtime(fn)}'
 
 
 def javascript_html():
@@ -57,8 +65,10 @@ def reload_javascript():
     js = javascript_html()
     css = css_html()
 
+    original = shared.GradioTemplateResponseOriginal
+
     def template_response(*args, **kwargs):
-        res = shared.GradioTemplateResponseOriginal(*args, **kwargs)
+        res = original(*args, **kwargs)
         res.body = res.body.replace(b'</head>', f'{js}<meta name="referrer" content="no-referrer"/></head>'.encode("utf8"))
         res.body = res.body.replace(b'</body>', f'{css}</body>'.encode("utf8"))
         res.init_headers()

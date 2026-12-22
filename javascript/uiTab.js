@@ -25,7 +25,7 @@ function getUICurrentTab() {
 
 /** Get the first currently visible top-level UI tab content (e.g. the div hosting the "txt2img" UI). */
 function getActiveTabContent() {
-    return $('#tabs > .tabitem[style$="block;"]');
+    return $('#tabs > .tabitem:not([style*="display: none"])');
 }
 
 /** Get the content element of the active top-level tab. */

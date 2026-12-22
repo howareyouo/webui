@@ -170,14 +170,14 @@ class UiSettings:
                 fn=lambda: None,
                 inputs=[],
                 outputs=[],
-                _js=ui_js.noop()
+                js=ui_js.noop()
             )
 
             download_localization.click(
                 fn=lambda: None,
                 inputs=[],
                 outputs=[],
-                _js=ui_js.download_localization()
+                js=ui_js.download_localization()
             )
 
             reload_script_bodies.click(
@@ -188,7 +188,7 @@ class UiSettings:
 
             restart_gradio.click(
                 fn=shared.state.request_restart,
-                _js=ui_js.restart_reload(),
+                js=ui_js.restart_reload(),
                 inputs=[],
                 outputs=[],
             )
@@ -241,7 +241,7 @@ class UiSettings:
         button_set_checkpoint = gr.Button('Change checkpoint', elem_id='change_checkpoint', visible=False)
         button_set_checkpoint.click(
             fn=lambda value, _: self.run_settings_single(value, key='sd_model_checkpoint'),
-            _js=ui_js.desired_checkpoint_name(),
+            js=ui_js.desired_checkpoint_name(),
             inputs=[self.component_dict['sd_model_checkpoint'], self.dummy_component],
             outputs=[self.component_dict['sd_model_checkpoint'], self.text_settings],
         )

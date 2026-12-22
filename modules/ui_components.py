@@ -14,9 +14,9 @@ gr.Dropdown.get_expected_parent = FormComponent.get_expected_parent
 class ToolButton(FormComponent, gr.Button):
     """Small button with single emoji as text, fits inside gradio forms"""
 
-    def __init__(self, *args, **kwargs):
-        classes = kwargs.pop("elem_classes", [])
-        super().__init__(*args, elem_classes=["tool", *classes], **kwargs)
+    def __init__(self, value="Run", *, every=None, inputs=None, variant="secondary", size="lg", icon=None, link=None, visible=True, interactive=True, elem_id=None, elem_classes=None, render=True, key=None, preserved_by_key="value", scale=None, min_width=None, **kwargs):
+        classes = list(elem_classes) if isinstance(elem_classes, (list, tuple)) else ([elem_classes] if elem_classes else [])
+        super().__init__(value, every=every, inputs=inputs, variant=variant, size=size, icon=icon, link=link, visible=visible, interactive=interactive, elem_id=elem_id, elem_classes=["tool", *classes], render=render, key=key, preserved_by_key=preserved_by_key, scale=scale, min_width=min_width, **kwargs)
 
     def get_block_name(self):
         return "button"
@@ -101,14 +101,16 @@ class InputAccordion(gr.Checkbox):
             self.accordion_id = f"input-accordion-{InputAccordion.global_index}"
             InputAccordion.global_index += 1
 
+        # Gradio 5 does not put `visible=False` components into the DOM; the checkbox's state
+        # and change hook still have to work, so render it with `visible="hidden"` instead.
         kwargs_checkbox = {
             **kwargs,
             "elem_id": f"{self.accordion_id}-checkbox",
-            "visible": False,
+            "visible": "hidden",
         }
         super().__init__(value, **kwargs_checkbox)
 
-        self.change(fn=None, _js=ui_js.input_accordion_checked(self.accordion_id), inputs=[self])
+        self.change(fn=None, js=ui_js.input_accordion_checked(self.accordion_id), inputs=[self])
 
         kwargs_accordion = {
             **kwargs,

@@ -26,7 +26,7 @@ function checkBrackets(textArea, counterElt) {
 }
 
 function setupBracketChecking(id_prompt, id_counter) {
-    var textarea = $("#" + id_prompt + " > label > textarea");
+    var textarea = $(`#${id_prompt} textarea`);
     var counter = _(id_counter);
 
     if (textarea && counter) {

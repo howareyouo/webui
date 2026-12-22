@@ -131,7 +131,7 @@ class UiPromptStyles:
 
         self.sync_refresh = gr.Button(visible=False, elem_id=f"sync_refresh_{tabname}_styles")
 
-        with gr.Box(elem_id=f"{tabname}_styles_dialog", elem_classes="popup-dialog") as styles_dialog:
+        with gr.Group(elem_id=f"{tabname}_styles_dialog", elem_classes="popup-dialog") as styles_dialog:
             with gr.Row():
                 self.selection = gr.Dropdown(label="Styles", elem_id=f"{tabname}_styles_edit_select", choices=shared.prompt_styles.get_style_names(), value=[], allow_custom_value=True, info="Styles allow you to add custom text to prompt. Use the {prompt} token in style text, and it will be replaced with user's prompt when applying style. Otherwise, style's text will be added to the end of the prompt.")
                 refresh_button = ui_components.ToolButton(value=ui_common.refresh_symbol, elem_id=f"refresh_{tabname}_styles", tooltip="Styles: refresh")
@@ -163,22 +163,22 @@ class UiPromptStyles:
             inputs=[self.selection, self.prompt, self.neg_prompt, self.dropdown],
             outputs=[self.dropdown, self.selection, self.delete, self.save],
             show_progress=False,
-        ).then(fn=None, _js=sync_js, show_progress=False)
+        ).then(fn=None, js=sync_js, show_progress=False)
 
         self.delete.click(
             fn=delete_style,
-            _js=ui_js.confirm_delete_style(),
+            js=ui_js.confirm_delete_style(),
             inputs=[self.selection, self.dropdown],
             outputs=[self.dropdown, self.selection, self.prompt, self.neg_prompt, self.delete, self.save],
             show_progress=False,
-        ).then(fn=None, _js=sync_js, show_progress=False)
+        ).then(fn=None, js=sync_js, show_progress=False)
 
         refresh_button.click(
             fn=reload_styles,
             inputs=[self.dropdown, self.selection],
             outputs=[self.dropdown, self.selection],
             show_progress=False,
-        ).then(fn=None, _js=sync_js, show_progress=False)
+        ).then(fn=None, js=sync_js, show_progress=False)
 
         self.sync_refresh.click(
             fn=refresh_styles,
@@ -204,4 +204,4 @@ class UiPromptStyles:
             inputs=[self.main_ui_prompt, self.main_ui_negative_prompt, self.dropdown],
             outputs=[self.main_ui_prompt, self.main_ui_negative_prompt, self.dropdown],
             show_progress=False,
-        ).then(fn=None, _js=ui_js.materialize_styles(self.tabname), show_progress=False)
+        ).then(fn=None, js=ui_js.materialize_styles(self.tabname), show_progress=False)

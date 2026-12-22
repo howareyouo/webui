@@ -13,12 +13,17 @@ from gradio.events import Dependency
 class ToolButton(FormComponent, gr.Button):
     """Small button with single emoji as text, fits inside gradio forms"""
 
-    def __init__(self, *args, **kwargs):
-        classes = kwargs.pop("elem_classes", [])
-        super().__init__(*args, elem_classes=["tool", *classes], **kwargs)
+    def __init__(self, value="Run", *, every=None, inputs=None, variant="secondary", size="lg", icon=None, link=None, visible=True, interactive=True, elem_id=None, elem_classes=None, render=True, key=None, preserved_by_key="value", scale=None, min_width=None, **kwargs):
+        classes = list(elem_classes) if isinstance(elem_classes, (list, tuple)) else ([elem_classes] if elem_classes else [])
+        super().__init__(value, every=every, inputs=inputs, variant=variant, size=size, icon=icon, link=link, visible=visible, interactive=interactive, elem_id=elem_id, elem_classes=["tool", *classes], render=render, key=key, preserved_by_key=preserved_by_key, scale=scale, min_width=min_width, **kwargs)
 
     def get_block_name(self):
         return "button"
+    from typing import Callable, Literal, Sequence, Any, TYPE_CHECKING
+    from gradio.blocks import Block
+    if TYPE_CHECKING:
+        from gradio.components import Timer
+        from gradio.components.base import Component
 
 
 class ResizeHandleRow(gr.Row):
@@ -31,6 +36,11 @@ class ResizeHandleRow(gr.Row):
 
     def get_block_name(self):
         return "row"
+    from typing import Callable, Literal, Sequence, Any, TYPE_CHECKING
+    from gradio.blocks import Block
+    if TYPE_CHECKING:
+        from gradio.components import Timer
+        from gradio.components.base import Component
 
 
 class FormRow(FormComponent, gr.Row):
@@ -38,6 +48,11 @@ class FormRow(FormComponent, gr.Row):
 
     def get_block_name(self):
         return "row"
+    from typing import Callable, Literal, Sequence, Any, TYPE_CHECKING
+    from gradio.blocks import Block
+    if TYPE_CHECKING:
+        from gradio.components import Timer
+        from gradio.components.base import Component
 
 
 class FormColumn(FormComponent, gr.Column):
@@ -45,6 +60,11 @@ class FormColumn(FormComponent, gr.Column):
 
     def get_block_name(self):
         return "column"
+    from typing import Callable, Literal, Sequence, Any, TYPE_CHECKING
+    from gradio.blocks import Block
+    if TYPE_CHECKING:
+        from gradio.components import Timer
+        from gradio.components.base import Component
 
 
 class FormGroup(FormComponent, gr.Group):
@@ -52,6 +72,11 @@ class FormGroup(FormComponent, gr.Group):
 
     def get_block_name(self):
         return "group"
+    from typing import Callable, Literal, Sequence, Any, TYPE_CHECKING
+    from gradio.blocks import Block
+    if TYPE_CHECKING:
+        from gradio.components import Timer
+        from gradio.components.base import Component
 
 
 class FormHTML(FormComponent, gr.HTML):
@@ -59,6 +84,11 @@ class FormHTML(FormComponent, gr.HTML):
 
     def get_block_name(self):
         return "html"
+    from typing import Callable, Literal, Sequence, Any, TYPE_CHECKING
+    from gradio.blocks import Block
+    if TYPE_CHECKING:
+        from gradio.components import Timer
+        from gradio.components.base import Component
 
 
 class FormColorPicker(FormComponent, gr.ColorPicker):
@@ -66,6 +96,11 @@ class FormColorPicker(FormComponent, gr.ColorPicker):
 
     def get_block_name(self):
         return "colorpicker"
+    from typing import Callable, Literal, Sequence, Any, TYPE_CHECKING
+    from gradio.blocks import Block
+    if TYPE_CHECKING:
+        from gradio.components import Timer
+        from gradio.components.base import Component
 
 
 class DropdownMulti(FormComponent, gr.Dropdown):
@@ -75,6 +110,11 @@ class DropdownMulti(FormComponent, gr.Dropdown):
 
     def get_block_name(self):
         return "dropdown"
+    from typing import Callable, Literal, Sequence, Any, TYPE_CHECKING
+    from gradio.blocks import Block
+    if TYPE_CHECKING:
+        from gradio.components import Timer
+        from gradio.components.base import Component
 
 
 class DropdownEditable(FormComponent, gr.Dropdown):
@@ -84,6 +124,11 @@ class DropdownEditable(FormComponent, gr.Dropdown):
 
     def get_block_name(self):
         return "dropdown"
+    from typing import Callable, Literal, Sequence, Any, TYPE_CHECKING
+    from gradio.blocks import Block
+    if TYPE_CHECKING:
+        from gradio.components import Timer
+        from gradio.components.base import Component
 
 
 class InputAccordion(gr.Checkbox):
@@ -100,14 +145,16 @@ class InputAccordion(gr.Checkbox):
             self.accordion_id = f"input-accordion-{InputAccordion.global_index}"
             InputAccordion.global_index += 1
 
+        # Gradio 5 does not put `visible=False` components into the DOM; the checkbox's state
+        # and change hook still have to work, so render it with `visible="hidden"` instead.
         kwargs_checkbox = {
             **kwargs,
             "elem_id": f"{self.accordion_id}-checkbox",
-            "visible": False,
+            "visible": "hidden",
         }
         super().__init__(value, **kwargs_checkbox)
 
-        self.change(fn=None, _js='function(checked){ inputAccordionChecked("' + self.accordion_id + '", checked); }', inputs=[self])
+        self.change(fn=None, js=ui_js.input_accordion_checked(self.accordion_id), inputs=[self])
 
         kwargs_accordion = {
             **kwargs,
@@ -143,3 +190,8 @@ class InputAccordion(gr.Checkbox):
 
     def get_block_name(self):
         return "checkbox"
+    from typing import Callable, Literal, Sequence, Any, TYPE_CHECKING
+    from gradio.blocks import Block
+    if TYPE_CHECKING:
+        from gradio.components import Timer
+        from gradio.components.base import Component

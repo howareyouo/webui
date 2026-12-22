@@ -73,13 +73,13 @@ def mount(interface: gr.Blocks, unrelated_tabs, tabname, gallery):
     ui.preview_target_filename = gr.Textbox('Preview save filename', elem_id=f"{tabname}_preview_filename", visible=False)
 
     for tab in unrelated_tabs:
-        tab.select(fn=None, _js=ui_js.extra_networks_unrelated_tab_selected(tabname), show_progress=False)
+        tab.select(fn=None, js=ui_js.extra_networks_unrelated_tab_selected(tabname), show_progress=False)
 
     for page, tab in zip(ui.stored_extra_pages, related_tabs):
         tabname_full = tabname + "_" + page.extra_networks_tabname
         jscode = ui_js.extra_networks_tab_selected(tabname, tabname_full, page.allow_prompt, page.allow_negative_prompt)
 
-        tab.select(fn=None, _js=jscode, show_progress=False)
+        tab.select(fn=None, js=jscode, show_progress=False)
 
         def refresh():
             for pg in ui.stored_extra_pages:
@@ -88,7 +88,7 @@ def mount(interface: gr.Blocks, unrelated_tabs, tabname, gallery):
             return ui.pages_contents
 
         button_refresh = gr.Button("Refresh", elem_id=f"{tabname_full}_refresh_internal", visible=False)
-        button_refresh.click(fn=refresh, outputs=ui.pages).then(fn=lambda: None, _js=ui_js.apply_extra_network_filter(tabname_full))
+        button_refresh.click(fn=refresh, outputs=ui.pages).then(fn=lambda: None, js=ui_js.apply_extra_network_filter(tabname_full))
 
     def create_html():
         ui.pages_contents = [pg.create_html(ui.tabname) for pg in ui.stored_extra_pages]
@@ -98,11 +98,11 @@ def mount(interface: gr.Blocks, unrelated_tabs, tabname, gallery):
             create_html()
         return ui.pages_contents
 
-    interface.load(fn=pages_html, outputs=ui.pages).then(fn=lambda: None, _js=ui_js.extra_networks_loaded(tabname))
+    interface.load(fn=pages_html, outputs=ui.pages).then(fn=lambda: None, js=ui_js.extra_networks_loaded(tabname))
 
     ui.button_save_preview.click(
         fn=lambda index, images, filename: _save_preview(ui, index, images, filename),
-        _js=ui_js.save_preview(),
+        js=ui_js.save_preview(),
         inputs=[ui.preview_target_filename, gallery, ui.preview_target_filename],
         outputs=[*ui.pages]
     )

@@ -14,6 +14,7 @@ warnings.filterwarnings("ignore", message=r".*`resume_download` is deprecated.*"
 from modules import timer
 from modules import initialize_util
 from modules import initialize
+from modules.paths import script_path, data_path
 
 startup_timer = timer.startup_timer
 startup_timer.record("launcher")
@@ -73,7 +74,7 @@ def webui():
         startup_timer.record("create ui")
 
         if not cmd_opts.no_gradio_queue:
-            shared.demo.queue(64)
+            shared.demo.queue(max_size=64)
 
         gradio_auth_creds = list(initialize_util.get_gradio_auth_creds()) or None
 
@@ -95,7 +96,7 @@ def webui():
             auth=gradio_auth_creds,
             inbrowser=auto_launch_browser,
             prevent_thread_lock=True,
-            allowed_paths=cmd_opts.gradio_allowed_path,
+            allowed_paths=[*cmd_opts.gradio_allowed_path, script_path, data_path, os.path.join(script_path, "extensions")],
             app_kwargs={
                 "docs_url": "/docs",
                 "redoc_url": "/redoc",
@@ -109,7 +110,8 @@ def webui():
         # an attacker to trick the user into opening a malicious HTML page, which makes a request to the
         # running web ui and do whatever the attacker wants, including installing an extension and
         # running its code. We disable this here. Suggested by RyotaK.
-        app.user_middleware = [x for x in app.user_middleware if x.cls.__name__ != 'CORSMiddleware']
+        # Gradio 5 renamed its middleware to CustomCORSMiddleware; drop both names.
+        app.user_middleware = [x for x in app.user_middleware if x.cls.__name__ not in ('CORSMiddleware', 'CustomCORSMiddleware')]
 
         initialize_util.setup_middleware(app)
 

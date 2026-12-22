@@ -52,8 +52,8 @@ def setup_dialog(button_show, dialog, *, button_close=None):
         fn=lambda: gr.update(visible=True),
         inputs=[],
         outputs=[dialog],
-    ).then(fn=None, _js=ui_js.popup_id(dialog.elem_id))
+    ).then(fn=None, js=ui_js.popup_id(dialog.elem_id))
 
     if button_close:
-        button_close.click(fn=None, _js=ui_js.close_popup())
+        button_close.click(fn=None, js=ui_js.close_popup())
 

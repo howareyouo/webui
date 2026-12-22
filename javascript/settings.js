@@ -13,33 +13,40 @@ function settingsShowAllTabs() {
 }
 
 function settingsShowOneTab() {
-    $('#settings_show_one_page').click()
+    var btn = $('#settings_show_one_page');
+    if (btn) btn.click();
 }
 
 onUiLoaded(function() {
     var edit = $('#settings_search');
-    var editTextarea = $('#settings_search > label > input');
+    var editTextarea = $('#settings_search input[type="text"], #settings_search input:not([type])').first();
+    if (!editTextarea || !editTextarea.length) editTextarea = $('#settings_search input').first();
     var buttonShowAllPages = _('settings_show_all_pages');
-    var settings_tabs = $('#settings div');
+    var settings_tabs = $('#settings > .tab-wrapper').length ? $('#settings > .tab-wrapper').first() : $('#settings div').first();
 
-    onEdit('settingsSearch', editTextarea, 250, function() {
-        var searchText = (editTextarea.value || "").trim().toLowerCase();
+    if (editTextarea && editTextarea.length) {
+        onEdit('settingsSearch', editTextarea, 250, function() {
+            var searchText = (editTextarea.val() || "").trim().toLowerCase();
 
-        $$('#settings > div[id^=settings_] div[id^=column_settings_] > *').forEach(function(elem) {
-            var visible = elem.textContent.trim().toLowerCase().indexOf(searchText) != -1;
-            elem.style.display = visible ? "" : "none";
+            $$('#settings > div[id^=settings_] div[id^=column_settings_] > *').forEach(function(elem) {
+                var visible = elem.textContent.trim().toLowerCase().indexOf(searchText) != -1;
+                elem.style.display = visible ? "" : "none";
+            });
+
+            if (searchText != "") {
+                settingsShowAllTabs();
+            } else {
+                settingsShowOneTab();
+            }
         });
+    }
 
-        if (searchText != "") {
-            settingsShowAllTabs();
-        } else {
-            settingsShowOneTab();
-        }
-    });
-
-    settings_tabs.prepend(edit)
-    settings_tabs.append(buttonShowAllPages)
-    buttonShowAllPages.addEventListener("click", settingsShowAllTabs);
+    if (settings_tabs && settings_tabs.length && edit && edit.length) {
+        settings_tabs.prepend(edit)
+    }
+    if (buttonShowAllPages) {
+        buttonShowAllPages.addEventListener("click", settingsShowAllTabs);
+    }
 });
 
 
@@ -47,7 +54,7 @@ onOptionsChanged(function() {
     if ($('#settings .settings-category')) return;
 
     var sectionMap = {};
-    $$('#settings > div > button').forEach(function(x) {
+    $$('#settings .tab-container:not(.visually-hidden) > button').forEach(function(x) {
         sectionMap[x.textContent.trim()] = x;
     });
 

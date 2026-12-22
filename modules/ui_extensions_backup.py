@@ -12,7 +12,7 @@ def save_config_state(name):
     filename = config_states.save_config_state(name)
     new_value = next(iter(config_states.all_config_states.keys()), "Current")
     new_choices = ["Current"] + list(config_states.all_config_states.keys())
-    return gr.Dropdown.update(value=new_value, choices=new_choices), f"<span>Saved current webui/extension state to \"{filename}\"</span>"
+    return gr.update(value=new_value, choices=new_choices), f"<span>Saved current webui/extension state to \"{filename}\"</span>"
 
 
 def restore_config_state(confirmed, config_state_name, restore_type):
@@ -73,8 +73,8 @@ def create_tab(blocks):
 
         config_save_button.click(fn=save_config_state, inputs=[config_save_name], outputs=[config_states_list, config_states_info])
 
-        dummy_component = gr.Label(visible=False)
-        config_restore_button.click(fn=restore_config_state, _js=ui_js.config_state_confirm_restore(), inputs=[dummy_component, config_states_list, config_restore_type], outputs=[config_states_info])
+        dummy_component = gr.Textbox(visible=False)
+        config_restore_button.click(fn=restore_config_state, js=ui_js.config_state_confirm_restore(), inputs=[dummy_component, config_states_list, config_restore_type], outputs=[config_states_info])
 
         config_states_list.change(
             fn=update_config_states_table,

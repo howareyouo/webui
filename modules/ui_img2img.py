@@ -47,19 +47,19 @@ def build_img2img_category(tab, category):
             img2img_selected_tab = gr.Number(value=0, visible=False)
 
             with gr.TabItem('img2img', id='img2img', elem_id="img2img_img2img_tab") as tab_img2img:
-                init_img = gr.Image(label="Image for img2img", elem_id="img2img_image", show_label=False, source="upload", interactive=True, type="pil", tool="editor", image_mode="RGBA", height=opts.img2img_editor_height)
+                init_img = gr.Image(label="Image for img2img", elem_id="img2img_image", show_label=False, sources=["upload"], interactive=True, type="pil", image_mode="RGBA", height=opts.img2img_editor_height)
                 add_copy_image_controls('img2img', init_img)
 
             with gr.TabItem('Sketch', id='img2img_sketch', elem_id="img2img_img2img_sketch_tab") as tab_sketch:
-                sketch = gr.Image(label="Image for img2img", elem_id="img2img_sketch", show_label=False, source="upload", interactive=True, type="pil", tool="color-sketch", image_mode="RGB", height=opts.img2img_editor_height, brush_color=opts.img2img_sketch_default_brush_color)
+                sketch = gr.Image(label="Image for img2img", elem_id="img2img_sketch", show_label=False, sources=["upload"], interactive=True, type="pil", image_mode="RGB", height=opts.img2img_editor_height)
                 add_copy_image_controls('sketch', sketch)
 
             with gr.TabItem('Inpaint', id='inpaint', elem_id="img2img_inpaint_tab") as tab_inpaint:
-                init_img_with_mask = gr.Image(label="Image for inpainting with mask", show_label=False, elem_id="img2maskimg", source="upload", interactive=True, type="pil", tool="sketch", image_mode="RGBA", height=opts.img2img_editor_height, brush_color=opts.img2img_inpaint_mask_brush_color)
+                init_img_with_mask = gr.Image(label="Image for inpainting with mask", show_label=False, elem_id="img2maskimg", sources=["upload"], interactive=True, type="pil", image_mode="RGBA", height=opts.img2img_editor_height)
                 add_copy_image_controls('inpaint', init_img_with_mask)
 
             with gr.TabItem('Inpaint sketch', id='inpaint_sketch', elem_id="img2img_inpaint_sketch_tab") as tab_inpaint_color:
-                inpaint_color_sketch = gr.Image(label="Color sketch inpainting", show_label=False, elem_id="inpaint_sketch", source="upload", interactive=True, type="pil", tool="color-sketch", image_mode="RGB", height=opts.img2img_editor_height, brush_color=opts.img2img_inpaint_sketch_default_brush_color)
+                inpaint_color_sketch = gr.Image(label="Color sketch inpainting", show_label=False, elem_id="inpaint_sketch", sources=["upload"], interactive=True, type="pil", image_mode="RGB", height=opts.img2img_editor_height)
                 inpaint_color_sketch_orig = gr.State(None)
                 add_copy_image_controls('inpaint_sketch', inpaint_color_sketch)
 
@@ -73,8 +73,8 @@ def build_img2img_category(tab, category):
                 inpaint_color_sketch.change(update_orig, [inpaint_color_sketch, inpaint_color_sketch_orig], inpaint_color_sketch_orig)
 
             with gr.TabItem('Inpaint upload', id='inpaint_upload', elem_id="img2img_inpaint_upload_tab") as tab_inpaint_upload:
-                init_img_inpaint = gr.Image(label="Image for img2img", show_label=False, source="upload", interactive=True, type="pil", elem_id="img_inpaint_base")
-                init_mask_inpaint = gr.Image(label="Mask", source="upload", interactive=True, type="pil", image_mode="RGBA", elem_id="img_inpaint_mask")
+                init_img_inpaint = gr.Image(label="Image for img2img", show_label=False, sources=["upload"], interactive=True, type="pil", elem_id="img_inpaint_base")
+                init_mask_inpaint = gr.Image(label="Mask", sources=["upload"], interactive=True, type="pil", image_mode="RGBA", elem_id="img_inpaint_mask")
 
             with gr.TabItem('Batch', id='batch', elem_id="img2img_batch_tab") as tab_batch:
                 with gr.Tabs(elem_id="img2img_batch_source"):
@@ -118,7 +118,7 @@ def build_img2img_category(tab, category):
             )
             button.click(
                 fn=lambda: None,
-                _js=ui_js.switch_to(name),
+                js=ui_js.switch_to(name),
                 inputs=[],
                 outputs=[],
             )
@@ -173,7 +173,7 @@ def build_img2img_category(tab, category):
 
                     on_change_args = dict(
                         fn=resize_from_to_html,
-                        _js=ui_js.current_img2img_source_resolution(),
+                        js=ui_js.current_img2img_source_resolution(),
                         inputs=[tab.dummy_component, tab.dummy_component, scale_by],
                         outputs=scale_by_html,
                         show_progress=False,
@@ -319,7 +319,7 @@ def wire_img2img(tab):
     # as it is now the event keeps firing continuously for inpaint edits, which ruins the page with constant requests.
     # I assume this must be a gradio bug and for now we'll just do it for non-inpaint inputs.
     for component in [init_img, sketch]:
-        component.change(fn=lambda: None, _js=ui_js.update_img2img_resize_to_text_after_changing_image(), inputs=[], outputs=[], show_progress=False)
+        component.change(fn=lambda: None, js=ui_js.update_img2img_resize_to_text_after_changing_image(), inputs=[], outputs=[], show_progress=False)
 
     def select_img2img_tab(tab_index):
         return gr.update(visible=tab_index in [2, 3, 4]), gr.update(visible=tab_index == 3),
@@ -335,7 +335,7 @@ def wire_img2img(tab):
 
     img2img_args = dict(
         fn=wrap_gradio_gpu_call(modules.img2img.img2img, extra_outputs=[None, '', '']),
-        _js=ui_js.submit_img2img(),
+        js=ui_js.submit_img2img(),
         inputs=[
             dummy_component,
             dummy_component,
@@ -380,7 +380,7 @@ def wire_img2img(tab):
     )
 
     interrogate_args = dict(
-        _js=ui_js.get_img2img_tab_index(),
+        js=ui_js.get_img2img_tab_index(),
         inputs=[
             dummy_component,
             img2img_batch_input_dir,
@@ -397,11 +397,11 @@ def wire_img2img(tab):
     toprow.prompt.submit(**img2img_args)
     toprow.submit.click(**img2img_args)
 
-    res_switch_btn.click(fn=None, _js=ui_js.switch_width_height("img2img"), inputs=None, outputs=None, show_progress=False)
+    res_switch_btn.click(fn=None, js=ui_js.switch_width_height("img2img"), inputs=None, outputs=None, show_progress=False)
 
     detect_image_size_btn.click(
         fn=lambda w, h, _: (w or gr.update(), h or gr.update()),
-        _js=ui_js.current_img2img_source_resolution(),
+        js=ui_js.current_img2img_source_resolution(),
         inputs=[dummy_component, dummy_component, dummy_component],
         outputs=[width, height],
         show_progress=False,

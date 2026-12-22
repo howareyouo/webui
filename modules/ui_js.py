@@ -1,4 +1,4 @@
-"""Named builders for every `_js=` string handed to Gradio.
+"""Named builders for every `js=` string handed to Gradio.
 
 Gradio treats `_js` as opaque JavaScript that runs in the browser before the Python callback.
 This module owns that contract on the Python side: a JS global rename or a change in argument

@@ -58,7 +58,24 @@ def save_pil_to_file(self, pil_image, dir=None, format="png"):
 
 def install_ui_tempdir_override():
     """override save to file function so that it also writes PNG info"""
-    gradio.components.IOComponent.pil_to_temp_file = save_pil_to_file
+    import gradio as gr
+
+    if hasattr(gr.components, 'IOComponent'):
+        gr.components.IOComponent.pil_to_temp_file = save_pil_to_file
+        return
+
+    import gradio.image_utils
+
+    original_save_image = gradio.image_utils.save_image
+
+    def save_image_with_info(y, cache_dir, format="webp"):
+        already_saved_as = getattr(y, 'already_saved_as', None)
+        if already_saved_as and os.path.isfile(already_saved_as):
+            register_tmp_file(shared.demo, already_saved_as)
+            return already_saved_as
+        return original_save_image(y, cache_dir=cache_dir, format=format)
+
+    gr.image_utils.save_image = save_image_with_info
 
 
 def on_tmpdir_changed():

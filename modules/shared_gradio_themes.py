@@ -26,7 +26,10 @@ def reload_gradio_theme(theme_name=None):
 
     # Gradio 5 default styling: legacy hub theme names (e.g. aliabid94/new-theme) were written
     # for Gradio 3 and produce a light theme with dark inputs here, so always use Default.
-    shared.gradio_theme = gr.themes.Default(**default_theme_args)
+    shared.gradio_theme = gr.themes.Default(**default_theme_args).set(
+        block_background_fill="transparent",
+        block_background_fill_dark="transparent",
+    )
 
     # append additional values gradio_theme
     shared.gradio_theme.sd_webui_modal_lightbox_toolbar_opacity = shared.opts.sd_webui_modal_lightbox_toolbar_opacity

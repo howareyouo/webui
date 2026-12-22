@@ -19,14 +19,14 @@ function settingsShowOneTab() {
 
 onUiLoaded(function() {
     var edit = $('#settings_search');
-    var editTextarea = $('#settings_search input[type="text"], #settings_search input:not([type])').first();
-    if (!editTextarea || !editTextarea.length) editTextarea = $('#settings_search input').first();
+    var editTextarea = $('#settings_search input[type="text"], #settings_search input:not([type])');
+    if (!editTextarea) editTextarea = $('#settings_search input');
     var buttonShowAllPages = _('settings_show_all_pages');
-    var settings_tabs = $('#settings > .tab-wrapper').length ? $('#settings > .tab-wrapper').first() : $('#settings div').first();
+    var settings_tabs = $('#settings > .tab-wrapper') || $('#settings div');
 
-    if (editTextarea && editTextarea.length) {
+    if (editTextarea) {
         onEdit('settingsSearch', editTextarea, 250, function() {
-            var searchText = (editTextarea.val() || "").trim().toLowerCase();
+            var searchText = (editTextarea.value || "").trim().toLowerCase();
 
             $$('#settings > div[id^=settings_] div[id^=column_settings_] > *').forEach(function(elem) {
                 var visible = elem.textContent.trim().toLowerCase().indexOf(searchText) != -1;
@@ -41,7 +41,7 @@ onUiLoaded(function() {
         });
     }
 
-    if (settings_tabs && settings_tabs.length && edit && edit.length) {
+    if (settings_tabs && edit) {
         settings_tabs.prepend(edit)
     }
     if (buttonShowAllPages) {

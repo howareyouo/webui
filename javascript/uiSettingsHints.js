@@ -15,9 +15,9 @@ onOptionsChanged(function() {
 
         var span = null;
         if (div.classList.contains('gradio-checkbox')) span = div.one('label span');
-        else if (div.classList.contains('gradio-checkboxgroup')) span = div.one('span').firstChild;
-        else if (div.classList.contains('gradio-radio')) span = div.one('span').firstChild;
-        else span = div.one('label span').firstChild;
+        else if (div.classList.contains('gradio-checkboxgroup')) span = div.one('span')?.firstChild;
+        else if (div.classList.contains('gradio-radio')) span = div.one('span')?.firstChild;
+        else span = div.one('label span')?.firstChild;
 
         if (!span) return;
 

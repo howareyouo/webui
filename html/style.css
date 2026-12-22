@@ -1883,3 +1883,17 @@ option {
 .gradio-slider .max_value {
     display: none !important;
 }
+
+/* Gradio 5: slider blocks carry a .block border and clip the range thumb at 8px height */
+.gradio-slider.block {
+    border: none !important;
+    overflow: visible !important;
+}
+.gradio-slider input[type="range"] {
+    height: 16px;
+    margin: 0;
+    overflow: visible;
+}
+.gradio-slider .slider_input_container {
+    min-height: 16px;
+}

@@ -5,6 +5,7 @@ from modules.call_queue import wrap_gradio_call_no_job
 from modules.options import options_section
 from modules.shared import opts
 from modules.ui_settings_actions import calculate_all_checkpoint_hash_fn, call_func_and_return_text, check_file, reload_scripts
+from modules.ui_components import hidden
 from modules.ui_settings_components import apply_setting, create_setting_component, get_value_for_setting
 
 
@@ -96,7 +97,6 @@ class UiSettings:
                             current_row.__exit__()
                             current_tab.__exit__()
 
-                        gr.Group()
                         current_tab = gr.TabItem(elem_id=f"settings_{elem_id}", label=text)
                         current_tab.__enter__()
                         current_row = gr.Column(elem_id=f"column_settings_{elem_id}", variant='compact')
@@ -146,8 +146,8 @@ class UiSettings:
                 with gr.TabItem("Licenses", id="licenses", elem_id="settings_tab_licenses"):
                     gr.HTML(shared.html("licenses.html"), elem_id="licenses")
 
-                self.show_all_pages = gr.Button(value="Show all pages", elem_id="settings_show_all_pages")
-                self.show_one_page = gr.Button(value="Show only one page", elem_id="settings_show_one_page", visible=False)
+                self.show_all_pages = hidden(gr.Button, value="Show all pages", elem_id="settings_show_all_pages")
+                self.show_one_page = hidden(gr.Button, value="Show only one page", elem_id="settings_show_one_page")
                 self.show_one_page.click(lambda: None)
 
                 self.search_input = gr.Textbox(value="", elem_id="settings_search", max_lines=1, placeholder="Search...", show_label=False)
@@ -238,7 +238,7 @@ class UiSettings:
                     show_progress=info.refresh is not None,
                 )
 
-        button_set_checkpoint = gr.Button('Change checkpoint', elem_id='change_checkpoint', visible=False)
+        button_set_checkpoint = hidden(gr.Button, 'Change checkpoint', elem_id='change_checkpoint')
         button_set_checkpoint.click(
             fn=lambda value, _: self.run_settings_single(value, key='sd_model_checkpoint'),
             js=ui_js.desired_checkpoint_name(),

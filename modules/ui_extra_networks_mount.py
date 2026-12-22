@@ -4,6 +4,7 @@ import gradio as gr
 
 from modules import ui_extra_networks, ui_js
 from modules.images import save_image_with_geninfo
+from modules.ui_components import hidden
 
 
 class ExtraNetworksUi:
@@ -69,8 +70,8 @@ def mount(interface: gr.Blocks, unrelated_tabs, tabname, gallery):
             ui.user_metadata_editors.append(editor)
             related_tabs.append(tab)
 
-    ui.button_save_preview = gr.Button('Save preview', elem_id=f"{tabname}_save_preview", visible=False)
-    ui.preview_target_filename = gr.Textbox('Preview save filename', elem_id=f"{tabname}_preview_filename", visible=False)
+    ui.button_save_preview = hidden(gr.Button, 'Save preview', elem_id=f"{tabname}_save_preview")
+    ui.preview_target_filename = hidden(gr.Textbox, 'Preview save filename', elem_id=f"{tabname}_preview_filename")
 
     for tab in unrelated_tabs:
         tab.select(fn=None, js=ui_js.extra_networks_unrelated_tab_selected(tabname), show_progress=False)

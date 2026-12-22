@@ -7,6 +7,7 @@ import gradio as gr
 
 from modules import images, shared, sysinfo, errors, ui_extra_networks, ui_js
 from modules.ui_common import create_refresh_button
+from modules.ui_components import hidden
 
 
 class UserMetadataEditor:
@@ -194,8 +195,8 @@ class UserMetadataEditor:
         with gr.Group(visible="hidden", elem_id=self.id_part, elem_classes="edit-user-metadata") as box:
             self.box = box
 
-            self.edit_name_input = gr.Textbox("Edit user metadata card id", visible="hidden", elem_id=f"{self.id_part}_name")
-            self.button_edit = gr.Button("Edit user metadata", visible="hidden", elem_id=f"{self.id_part}_button")
+            self.edit_name_input = hidden(gr.Textbox, "Edit user metadata card id", elem_id=f"{self.id_part}_name")
+            self.button_edit = hidden(gr.Button, "Edit user metadata", elem_id=f"{self.id_part}_button")
 
             self.create_editor()
 

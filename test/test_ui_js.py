@@ -61,7 +61,6 @@ MODULES_DIR = Path(__file__).parent.parent / "modules"
             ui_js.extra_networks_close_popup_and_refresh_single_card("Lora", "txt2img", "txt2img_lora"),
             'function(name){closePopup(); extraNetworksRefreshSingleCard("Lora","txt2img", name, "txt2img_lora");}',
         ),
-        (ui_js.refresh_other_style_tabs("txt2img"), 'function(){ refreshOtherStyleTabs("txt2img"); }'),
         (
             ui_js.confirm_delete_style(),
             'function(name, mainValue){ if(name == "") return ["", mainValue]; return confirm("Delete style " + name + "?") ? [name, mainValue] : ["", mainValue]; }',

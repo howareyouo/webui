@@ -7,7 +7,7 @@ import modules.ui_paste_params as parameters_copypaste
 from modules.call_queue import wrap_gradio_gpu_call
 from modules.shared import opts
 from modules.ui_common import create_refresh_button
-from modules.ui_components import FormGroup, FormHTML, FormRow, InputAccordion, ToolButton
+from modules.ui_components import FormGroup, FormHTML, FormRow, InputAccordion, ToolButton, HIDDEN_CLASS, hidden_update
 from modules.ui_constants import switch_values_symbol
 from modules.ui_generation_tab import create_override_settings_dropdown
 from modules.ui_paste_params import PasteField
@@ -71,14 +71,14 @@ def build_txt2img_category(tab, category):
                     hr_resize_x = gr.Slider(minimum=0, maximum=2048, step=8, label="Resize width to", value=0, elem_id="txt2img_hr_resize_x")
                     hr_resize_y = gr.Slider(minimum=0, maximum=2048, step=8, label="Resize height to", value=0, elem_id="txt2img_hr_resize_y")
 
-                with FormRow(elem_id="txt2img_hires_fix_row3", variant="compact", visible="hidden" if not opts.hires_fix_show_sampler else True) as hr_sampler_container:
+                with FormRow(elem_id="txt2img_hires_fix_row3", variant="compact", elem_classes=[] if opts.hires_fix_show_sampler else [HIDDEN_CLASS]) as hr_sampler_container:
                     hr_checkpoint_name = gr.Dropdown(label='Checkpoint', elem_id="hr_checkpoint", choices=["Use same checkpoint"] + modules.sd_models.checkpoint_tiles(use_short=True), value="Use same checkpoint")
                     create_refresh_button(hr_checkpoint_name, modules.sd_models.list_models, lambda: {"choices": ["Use same checkpoint"] + modules.sd_models.checkpoint_tiles(use_short=True)}, "hr_checkpoint_refresh")
 
                     hr_sampler_name = gr.Dropdown(label='Hires sampling method', elem_id="hr_sampler", choices=["Use same sampler"] + sd_samplers.visible_sampler_names(), value="Use same sampler")
                     hr_scheduler = gr.Dropdown(label='Hires schedule type', elem_id="hr_scheduler", choices=["Use same scheduler"] + [x.label for x in sd_schedulers.schedulers], value="Use same scheduler")
 
-                with FormRow(elem_id="txt2img_hires_fix_row4", variant="compact", visible="hidden" if not opts.hires_fix_show_prompts else True) as hr_prompts_container:
+                with FormRow(elem_id="txt2img_hires_fix_row4", variant="compact", elem_classes=[] if opts.hires_fix_show_prompts else [HIDDEN_CLASS]) as hr_prompts_container:
                     with gr.Column(scale=80):
                         with gr.Row():
                             hr_prompt = gr.Textbox(label="Hires prompt", elem_id="hires_prompt", show_label=False, lines=3, placeholder="Prompt for hires fix pass.\nLeave empty to use the same prompt as in first pass.", elem_classes=["prompt"])
@@ -243,10 +243,10 @@ def wire_txt2img(tab):
         PasteField(hr_checkpoint_name, "Hires checkpoint", api="hr_checkpoint_name"),
         PasteField(hr_sampler_name, sd_samplers.get_hr_sampler_from_infotext, api="hr_sampler_name"),
         PasteField(hr_scheduler, sd_samplers.get_hr_scheduler_from_infotext, api="hr_scheduler"),
-        PasteField(hr_sampler_container, lambda d: gr.update(visible=True) if d.get("Hires sampler", "Use same sampler") != "Use same sampler" or d.get("Hires checkpoint", "Use same checkpoint") != "Use same checkpoint" or d.get("Hires schedule type", "Use same scheduler") != "Use same scheduler" else gr.update()),
+        PasteField(hr_sampler_container, lambda d: hidden_update(True, hr_sampler_container) if d.get("Hires sampler", "Use same sampler") != "Use same sampler" or d.get("Hires checkpoint", "Use same checkpoint") != "Use same checkpoint" or d.get("Hires schedule type", "Use same scheduler") != "Use same scheduler" else gr.update()),
         PasteField(hr_prompt, "Hires prompt", api="hr_prompt"),
         PasteField(hr_negative_prompt, "Hires negative prompt", api="hr_negative_prompt"),
-        PasteField(hr_prompts_container, lambda d: gr.update(visible=True) if d.get("Hires prompt", "") != "" or d.get("Hires negative prompt", "") != "" else gr.update()),
+        PasteField(hr_prompts_container, lambda d: hidden_update(True, hr_prompts_container) if d.get("Hires prompt", "") != "" or d.get("Hires negative prompt", "") != "" else gr.update()),
         *scripts.scripts_txt2img.infotext_fields
     ]
     parameters_copypaste.add_paste_fields("txt2img", None, txt2img_paste_fields, override_settings)

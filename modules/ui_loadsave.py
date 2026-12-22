@@ -4,7 +4,7 @@ import os
 import gradio as gr
 
 from modules import errors
-from modules.ui_components import ToolButton, InputAccordion
+from modules.ui_components import HIDDEN_CLASS, ToolButton, InputAccordion
 
 
 def radio_choices(comp):  # gradio 3.41 changes choices from list of values to list of pairs
@@ -184,7 +184,9 @@ class UiLoadsave:
 
         assert not self.finalized_ui
 
-        if type(x) in _VISIBLE_PERSISTED_TYPES and x.visible:
+        # `hidden()` components are hidden with `visible="hidden"` or a class, so a `visible`
+        # default saved by an older version must not put them back on screen.
+        if type(x) in _VISIBLE_PERSISTED_TYPES and x.visible is True and HIDDEN_CLASS not in (x.elem_classes or []):
             self.apply_field(path, x, x, 'visible')
 
         for target, field, condition, init_field in persisted_fields(x):

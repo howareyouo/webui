@@ -10,7 +10,8 @@ function set_theme(theme) {
 window.args_to_array = Array.from; // Compatibility with e.g. extensions that may expect this to be around
 
 function clickTabButton(index) {
-    $('#tabs').all('button')[index].click();
+    const button = getTabNavButtons('tabs')[index];
+    if (button) button.click();
 }
 
 function switch_to_txt2img() {
@@ -21,7 +22,8 @@ function switch_to_txt2img() {
 
 function switch_to_img2img_tab(no) {
     clickTabButton(1);
-    _('mode_img2img').all('button')[no].click();
+    const button = getTabNavButtons(uiIds.tab('img2img').img2img_mode)[no];
+    if (button) button.click();
 }
 function switch_to_img2img() {
     switch_to_img2img_tab(0);

@@ -8,6 +8,7 @@ import gradio as gr
 from modules import config_states, extensions_actions, restart, shared, ui_extensions_backup, ui_js
 from modules.call_queue import wrap_gradio_gpu_call, wrap_gradio_call, wrap_gradio_call_no_job
 from modules.extensions_actions import check_access, extension_is_disabled_by_settings  # noqa: F401
+from modules.ui_components import hidden
 from modules.ui_extension_html import STYLE_PRIMARY, extension_table, make_commit_link, make_remote_link  # noqa: F401
 from modules.ui_extensions_backup import save_config_state  # noqa: F401
 from modules.ui_extensions_index import (
@@ -111,8 +112,8 @@ def create_ui():
                     refresh_available_extensions_button = gr.Button(value="Load from:", variant="primary")
                     extensions_index_url = os.environ.get('WEBUI_EXTENSIONS_INDEX', "https://raw.githubusercontent.com/AUTOMATIC1111/stable-diffusion-webui-extensions/master/index.json")
                     available_extensions_index = gr.Text(value=extensions_index_url, label="Extension index URL", container=False)
-                    extension_to_install = gr.Text(elem_id="extension_to_install", visible=False)
-                    install_extension_button = gr.Button(elem_id="install_extension_button", visible=False)
+                    extension_to_install = hidden(gr.Text, elem_id="extension_to_install")
+                    install_extension_button = hidden(gr.Button, elem_id="install_extension_button")
 
                 with gr.Row():
                     selected_tags = gr.CheckboxGroup(value=["ads", "localization", "installed"], label="Extension tags", choices=["script", "ads", "localization", "installed"], elem_classes=['compact-checkbox-group'])

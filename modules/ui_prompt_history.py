@@ -36,8 +36,8 @@ def render_history(entries):
                 f'{negative_html}'
                 '</span>'
                 '<span class="prompt-history-actions">'
-                f'<button type="button" class="{pin_class}" data-index="{display_index - 1}" title="{pin_label}">{pin_label}</button>'
-                f'<button type="button" class="prompt-history-delete" data-index="{display_index - 1}" title="Delete">Delete</button>'
+                f'<button type="button" class="{pin_class}" data-index="{display_index - 1}" title="{pin_label}" aria-label="{pin_label}">📌</button>'
+                f'<button type="button" class="prompt-history-delete" data-index="{display_index - 1}" title="Delete" aria-label="Delete">🗑</button>'
                 '</span>'
                 '</button>'
             )

@@ -5,7 +5,7 @@ import os
 import gradio as gr
 from PIL import Image
 
-from modules import errors, script_callbacks, shared, ui_js
+from modules import errors, script_callbacks, shared, ui_components, ui_js
 from modules.infotext_utils import get_override_settings, image_from_url_text, parse_generation_parameters
 from modules.paths import data_path
 
@@ -191,7 +191,7 @@ def connect_paste(button, paste_fields, input_comp, override_settings_component,
 
             vals_pairs = [f"{infotext_text}: {value}" for infotext_text, setting_name, value in vals]
 
-            return gr.update(value=vals_pairs, choices=vals_pairs, visible=bool(vals_pairs))
+            return ui_components.hidden_update(bool(vals_pairs), override_settings_component, value=vals_pairs, choices=vals_pairs)
 
         paste_fields = paste_fields + [(override_settings_component, paste_settings)]
 

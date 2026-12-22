@@ -7,7 +7,7 @@ from modules import scripts, shared, ui_generation_tab, ui_ids, ui_js, ui_prompt
 import modules.ui_paste_params as parameters_copypaste
 from modules.call_queue import wrap_gradio_gpu_call
 from modules.shared import opts
-from modules.ui_components import FormGroup, FormHTML, FormRow, ToolButton
+from modules.ui_components import FormGroup, FormHTML, FormRow, ToolButton, hidden
 from modules.ui_constants import detect_image_size_symbol, switch_values_symbol
 from modules.ui_generation_tab import create_override_settings_dropdown
 from modules.ui_interrogate import interrogate, interrogate_deepbooru, process_interrogate
@@ -43,9 +43,9 @@ def build_img2img_category(tab, category):
                     button = gr.Button(title)
                     copy_image_buttons.append((button, name, elem))
 
-        with gr.Tabs(elem_id=ui_ids.tab("img2img").img2img_mode):
-            img2img_selected_tab = gr.Number(value=0, visible=False)
+        img2img_selected_tab = gr.Number(value=0, visible=False)
 
+        with gr.Tabs(elem_id=ui_ids.tab("img2img").img2img_mode):
             with gr.TabItem('img2img', id='img2img', elem_id="img2img_img2img_tab") as tab_img2img:
                 init_img = gr.Image(label="Image for img2img", elem_id="img2img_image", show_label=False, sources=["upload"], interactive=True, type="pil", image_mode="RGBA", height=opts.img2img_editor_height)
                 add_copy_image_controls('img2img', init_img)
@@ -77,17 +77,17 @@ def build_img2img_category(tab, category):
                 init_mask_inpaint = gr.Image(label="Mask", sources=["upload"], interactive=True, type="pil", image_mode="RGBA", elem_id="img_inpaint_mask")
 
             with gr.TabItem('Batch', id='batch', elem_id="img2img_batch_tab") as tab_batch:
+                img2img_batch_source_type = gr.Textbox(visible=False, value="upload")
                 with gr.Tabs(elem_id="img2img_batch_source"):
-                    img2img_batch_source_type = gr.Textbox(visible=False, value="upload")
                     with gr.TabItem('Upload', id='batch_upload', elem_id="img2img_batch_upload_tab") as tab_batch_upload:
                         img2img_batch_upload = gr.Files(label="Files", interactive=True, elem_id="img2img_batch_upload")
                     with gr.TabItem('From directory', id='batch_from_dir', elem_id="img2img_batch_from_dir_tab") as tab_batch_from_dir:
-                        hidden = '<br>Disabled when launched with --hide-ui-dir-config.' if shared.cmd_opts.hide_ui_dir_config else ''
+                        hide_dirs_note = '<br>Disabled when launched with --hide-ui-dir-config.' if shared.cmd_opts.hide_ui_dir_config else ''
                         gr.HTML(
                             "<p style='padding-bottom: 1em;' class=\"text-gray-500\">Process images in a directory on the same machine where the server is running." +
                             "<br>Use an empty output directory to save pictures normally instead of writing to the output directory." +
                             f"<br>Add inpaint batch mask directory to enable inpaint batch processing."
-                            f"{hidden}</p>"
+                            f"{hide_dirs_note}</p>"
                         )
                         img2img_batch_input_dir = gr.Textbox(label="Input directory", **shared.hide_dirs, elem_id="img2img_batch_input_dir")
                         img2img_batch_output_dir = gr.Textbox(label="Output directory", **shared.hide_dirs, elem_id="img2img_batch_output_dir")
@@ -169,7 +169,7 @@ def build_img2img_category(tab, category):
                         with FormRow():
                             scale_by_html = FormHTML(resize_from_to_html(0, 0, 0.0), elem_id="img2img_scale_resolution_preview")
                             gr.Slider(label="Unused", elem_id="img2img_unused_scale_by_slider")
-                            button_update_resize_to = gr.Button(visible=False, elem_id=ui_ids.tab("img2img").update_resize_to)
+                            button_update_resize_to = hidden(gr.Button, elem_id=ui_ids.tab("img2img").update_resize_to)
 
                     on_change_args = dict(
                         fn=resize_from_to_html,

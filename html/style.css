@@ -121,6 +121,13 @@ div.compact{
     margin-bottom: 0;
 }
 
+.html-container {
+    padding: 0 !important
+}
+.wrap > .head {
+    margin-bottom: 0 !important
+}
+
 .block.gradio-checkbox {
     margin: .75em 1.5em 0 0;
 }
@@ -1196,7 +1203,6 @@ div.block.gradio-box.popup-dialog > div:last-child, .popup-dialog > div:last-chi
 }
 
 .prompt-history-item {
-    position: relative;
     display: flex;
     flex: 0 0 auto;
     align-items: flex-start;
@@ -1232,11 +1238,11 @@ div.block.gradio-box.popup-dialog > div:last-child, .popup-dialog > div:last-chi
 }
 
 .prompt-history-actions {
-    position: absolute;
-    top: .45rem;
-    right: .5rem;
     display: flex;
-    align-items: center;
+    flex: 0 0 auto;
+    flex-direction: column;
+    align-items: stretch;
+    align-self: center;
     gap: .25rem;
 }
 
@@ -1246,17 +1252,16 @@ div.block.gradio-box.popup-dialog > div:last-child, .popup-dialog > div:last-chi
     flex: 0 0 auto;
     align-items: center;
     justify-content: center;
-    height: 1.5rem;
-    padding: 0 .5rem !important;
-    font-size: .74rem;
-    font-weight: 600;
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0 !important;
+    font-size: .9rem;
     line-height: 1;
-    white-space: nowrap;
     background: transparent;
-    border: none;
+    border: 1px solid var(--border-color-primary);
     border-radius: 999px;
     cursor: pointer;
-    transition: background .15s ease, color .15s ease, opacity .15s ease;
+    transition: background .15s ease, border-color .15s ease, opacity .15s ease;
 }
 
 .prompt-history-pin {
@@ -1273,6 +1278,8 @@ div.block.gradio-box.popup-dialog > div:last-child, .popup-dialog > div:last-chi
 .prompt-history-pin.pinned {
     color: var(--primary-500);
     opacity: 1;
+    background: rgba(128, 128, 128, .25);
+    border-color: var(--primary-500);
 }
 
 .prompt-history-item.pinned {
@@ -1314,6 +1321,7 @@ div.block.gradio-box.popup-dialog > div:last-child, .popup-dialog > div:last-chi
 
 .prompt-history-text {
     min-width: 0;
+    font-size: .875rem;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     word-break: break-word;
@@ -1325,7 +1333,7 @@ div.block.gradio-box.popup-dialog > div:last-child, .popup-dialog > div:last-chi
     gap: .2rem;
     padding-top: .55rem;
     color: var(--input-placeholder-color);
-    font-size: .88em;
+    font-size: .875rem;
     border-top: 1px dashed var(--border-color-primary);
 }
 
@@ -1794,16 +1802,7 @@ option {
     color: var(--body-text-color-subdued);
 }
 
-/* Gradio 5 renders visible="hidden" components without a hiding class on buttons */
-.gradio-button.token-button,
-#txt2img_token_button,
-#txt2img_negative_token_button,
-#img2img_token_button,
-#img2img_negative_token_button,
-#extras_token_button,
-#extras_negative_token_button {
-    display: none !important;
-}
+
 
 /* Align txt2img/img2img generation column spacing with Gradio 3 */
 #txt2img_settings, #img2img_settings {
@@ -1825,6 +1824,7 @@ option {
 #img2img_settings > .checkboxes-row:not(:has(*)),
 #txt2img_override_settings_row:has(> .hidden-css),
 #txt2img_override_settings_row:not(:has(*)),
+#img2img_override_settings_row:has(> .hidden-css),
 #img2img_override_settings_row:not(:has(*)) {
     flex: 0 0 0 !important;
     height: 0 !important;

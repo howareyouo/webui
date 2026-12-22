@@ -23,15 +23,15 @@ document.addEventListener('click', async function (event) {
         event.preventDefault();
         const index = parseInt(pinBtn.dataset.index, 10);
         try {
-            const response = await fetch('/run/prompt_history_pin', {
+            const response = await fetch('/gradio_api/run/prompt_history_pin', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ data: [index] }),
             });
             if (!response.ok) return;
             const pinned = pinBtn.classList.toggle('pinned');
-            pinBtn.textContent = pinned ? 'Unpin' : 'Pin';
             pinBtn.title = pinned ? 'Unpin' : 'Pin';
+            pinBtn.setAttribute('aria-label', pinBtn.title);
             const item = pinBtn.closest('.prompt-history-item');
             if (item) item.classList.toggle('pinned', pinned);
         } catch (e) {
@@ -46,7 +46,7 @@ document.addEventListener('click', async function (event) {
         event.preventDefault();
         const index = parseInt(deleteBtn.dataset.index, 10);
         try {
-            const response = await fetch('/run/prompt_history_delete', {
+            const response = await fetch('/gradio_api/run/prompt_history_delete', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ data: [index] }),

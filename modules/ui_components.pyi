@@ -9,6 +9,13 @@ class FormComponent:
 
 gr.Dropdown.get_expected_parent = FormComponent.get_expected_parent
 
+HIDDEN_CLASS: str
+LAYOUT_CLASSES: tuple
+
+
+def hidden(component_cls: type, *args, **kwargs): ...
+def hidden_update(visible, component=None, **kwargs): ...
+
 from gradio.events import Dependency
 
 class ToolButton(FormComponent, gr.Button):
@@ -146,8 +153,8 @@ class InputAccordion(gr.Checkbox):
             self.accordion_id = f"input-accordion-{InputAccordion.global_index}"
             InputAccordion.global_index += 1
 
-        # Gradio 5 does not put `visible=False` components into the DOM; the checkbox's state
-        # and change hook still have to work, so render it with `visible="hidden"` instead.
+        # Gradio 5 drops `visible=False` components from the DOM; the checkbox that carries
+        # the accordion state still has to exist for inputAccordion.js, so keep it rendered.
         kwargs_checkbox = {
             **kwargs,
             "elem_id": f"{self.accordion_id}-checkbox",

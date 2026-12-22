@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from modules import progress, scripts, shared, shared_items, ui_extra_networks_mount, ui_ids, ui_js, ui_output_panel, ui_toprow
-from modules.ui_components import ResizeHandleRow
+from modules.ui_components import ResizeHandleRow, hidden, hidden_update
 
 
 def ordered_ui_categories():
@@ -15,10 +15,10 @@ def ordered_ui_categories():
 
 
 def create_override_settings_dropdown(tabname, row):
-    dropdown = gr.Dropdown([], label="Override settings", visible="hidden", elem_id=ui_ids.tab(tabname).override_settings, multiselect=True, allow_custom_value=True)
+    dropdown = hidden(gr.Dropdown, [], label="Override settings", elem_id=ui_ids.tab(tabname).override_settings, multiselect=True, allow_custom_value=True)
 
     dropdown.change(
-        fn=lambda x: gr.update(visible=bool(x)),
+        fn=lambda x: hidden_update(bool(x), dropdown),
         inputs=[dropdown],
         outputs=[dropdown],
     )

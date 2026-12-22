@@ -20,7 +20,7 @@ function getActiveTab() {
 
 /** Get the currently selected top-level UI tab button (e.g. the button that says "Extras"). */
 function getUICurrentTab() {
-    return $('#tabs > .tab-nav .selected');
+    return $('#tabs > .tab-wrapper > .tab-container[role=tablist] > button.selected');
 }
 
 /** Get the first currently visible top-level UI tab content (e.g. the div hosting the "txt2img" UI). */
@@ -54,12 +54,18 @@ function tabElemId(tab, suffix) {
     return tab ? `${tab.id.substring(4)}_${suffix}` : null;
 }
 
+/** Direct tab-nav buttons of a Tabs element (Gradio 5 wraps them in `.tab-wrapper`). */
+function getTabNavButtons(tabId) {
+    const container = $(`#${tabId} > .tab-wrapper > .tab-container[role=tablist]`);
+    return container ? [...container.querySelectorAll(':scope > button')] : [];
+}
+
 /**
  * Get the selected sub-tab index for a tab (e.g. the selected mode in 'mode_img2img').
  */
 function getTabIndex(tabId) {
-    const buttons = _(tabId).querySelector('div').querySelectorAll('button');
-    return Math.max([...buttons].findIndex(button => button.classList.contains('selected')), 0);
+    const index = getTabNavButtons(tabId).findIndex(button => button.classList.contains('selected') || button.getAttribute('aria-selected') === 'true');
+    return Math.max(index, 0);
 }
 
 // The global MutationObserver in script.js reports every DOM change batch here; this replaces the

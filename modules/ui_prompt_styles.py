@@ -27,7 +27,7 @@ def prune_selection_value(value):
     return value
 
 
-def select_style(name):
+def select_style(name, save, delete):
     style = shared.prompt_styles.styles.get(name)
     existing = style is not None
     empty = not name
@@ -44,8 +44,8 @@ def select_style(name):
     return (
         prompt,
         negative_prompt,
-        gr.update(visible=existing and not divider),
-        gr.update(visible=not empty and not divider),
+        ui_components.hidden_update(existing and not divider, delete),
+        ui_components.hidden_update(not empty and not divider, save),
     )
 
 
@@ -53,7 +53,7 @@ def _no_updates(count):
     return tuple(gr.update() for _ in range(count))
 
 
-def save_style(name, prompt, negative_prompt, main_value=None):
+def save_style(name, prompt, negative_prompt, main_value, save, delete):
     try:
         name = shared.prompt_styles.save_style(name, prompt, negative_prompt).name
     except ValueError as e:
@@ -64,12 +64,12 @@ def save_style(name, prompt, negative_prompt, main_value=None):
     return (
         gr.update(choices=choices, value=prune_main_value(main_value, choices)),
         gr.update(choices=choices, value=name),
-        gr.update(visible=True),
-        gr.update(visible=True),
+        ui_components.hidden_update(True, delete),
+        ui_components.hidden_update(True, save),
     )
 
 
-def delete_style(name, main_value=None):
+def delete_style(name, main_value, save, delete):
     if not name:
         return _no_updates(6)
 
@@ -85,8 +85,8 @@ def delete_style(name, main_value=None):
         gr.update(choices=choices, value=""),
         "",
         "",
-        gr.update(visible=False),
-        gr.update(visible=False),
+        ui_components.hidden_update(False, delete),
+        ui_components.hidden_update(False, save),
     )
 
 
@@ -115,8 +115,27 @@ def reload_styles(main_value=None, selection_value=""):
     return refresh_styles(main_value, selection_value)
 
 
-def sync_other_style_tabs_js(tabname):
-    return ui_js.refresh_other_style_tabs(tabname)
+instances = []
+
+
+def refresh_all_styles(*values):
+    """Keeps every tab's style dropdowns in step with the style database."""
+    choices = shared.prompt_styles.get_style_names()
+    updates = []
+    for main_value, selection_value in zip(values[::2], values[1::2]):
+        updates.append(gr.update(choices=choices, value=prune_main_value(main_value, choices)))
+        updates.append(gr.update(choices=choices, value=prune_selection_value(selection_value)))
+
+    return updates
+
+
+def setup_tab_switch_refresh(tabs):
+    """Every tab builds its own style dropdowns, so refresh them all when a tab is opened."""
+    elements = [component for instance in instances for component in (instance.dropdown, instance.selection)]
+    if not elements:
+        return
+
+    tabs.select(fn=refresh_all_styles, inputs=elements, outputs=elements, show_progress=False)
 
 
 class UiPromptStyles:
@@ -124,14 +143,11 @@ class UiPromptStyles:
         self.tabname = tabname
         self.main_ui_prompt = main_ui_prompt
         self.main_ui_negative_prompt = main_ui_negative_prompt
+        instances.append(self)
 
         with gr.Row(elem_id=f"{tabname}_styles_row"):
             self.dropdown = gr.Dropdown(label="Styles", show_label=False, elem_id=f"{tabname}_styles", choices=shared.prompt_styles.get_style_names(), value=[], multiselect=True, tooltip="Select styles, then use the apply styles button to add them to the prompt.")
             edit_button = ui_components.ToolButton(value=styles_edit_symbol, elem_id=f"{tabname}_styles_edit_button", tooltip="Edit styles")
-
-        # Gradio 5 drops `visible=False` components from the DOM; promptStyles.js clicks these
-        # trigger buttons programmatically, so they must stay rendered but hidden.
-        self.sync_refresh = gr.Button(visible="hidden", elem_id=f"sync_refresh_{tabname}_styles")
 
         with gr.Group(elem_id=f"{tabname}_styles_dialog", elem_classes="popup-dialog") as styles_dialog:
             with gr.Row():
@@ -147,45 +163,34 @@ class UiPromptStyles:
                 self.neg_prompt = gr.Textbox(label="Negative prompt", show_label=True, elem_id=f"{tabname}_edit_style_neg_prompt", lines=3, elem_classes=["prompt"])
 
             with gr.Row():
-                # Kept rendered but hidden: `select_style`/`save_style` return visible=True, which
-                # Gradio 5 can only apply to components that are still in the DOM.
-                self.save = gr.Button('Save', variant='primary', elem_id=f'{tabname}_edit_style_save', visible="hidden")
-                self.delete = gr.Button('Delete', variant='stop', elem_id=f'{tabname}_edit_style_delete', visible="hidden")
+                self.save = ui_components.hidden(gr.Button, 'Save', variant='primary', elem_id=f'{tabname}_edit_style_save')
+                self.delete = ui_components.hidden(gr.Button, 'Delete', variant='stop', elem_id=f'{tabname}_edit_style_delete')
                 self.close = gr.Button('Close', variant='secondary', elem_id=f'{tabname}_edit_style_close')
 
-        sync_js = sync_other_style_tabs_js(tabname)
-
         self.selection.change(
-            fn=select_style,
+            fn=lambda selection: select_style(selection, self.save, self.delete),
             inputs=[self.selection],
             outputs=[self.prompt, self.neg_prompt, self.delete, self.save],
             show_progress=False,
         )
 
         self.save.click(
-            fn=save_style,
+            fn=lambda selection, prompt, negative_prompt, main_value: save_style(selection, prompt, negative_prompt, main_value, self.save, self.delete),
             inputs=[self.selection, self.prompt, self.neg_prompt, self.dropdown],
             outputs=[self.dropdown, self.selection, self.delete, self.save],
             show_progress=False,
-        ).then(fn=None, js=sync_js, show_progress=False)
+        )
 
         self.delete.click(
-            fn=delete_style,
+            fn=lambda selection, main_value: delete_style(selection, main_value, self.save, self.delete),
             js=ui_js.confirm_delete_style(),
             inputs=[self.selection, self.dropdown],
             outputs=[self.dropdown, self.selection, self.prompt, self.neg_prompt, self.delete, self.save],
             show_progress=False,
-        ).then(fn=None, js=sync_js, show_progress=False)
+        )
 
         refresh_button.click(
             fn=reload_styles,
-            inputs=[self.dropdown, self.selection],
-            outputs=[self.dropdown, self.selection],
-            show_progress=False,
-        ).then(fn=None, js=sync_js, show_progress=False)
-
-        self.sync_refresh.click(
-            fn=refresh_styles,
             inputs=[self.dropdown, self.selection],
             outputs=[self.dropdown, self.selection],
             show_progress=False,

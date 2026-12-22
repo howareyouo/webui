@@ -3,7 +3,7 @@ import gradio as gr
 from modules import shared, ui_ids, ui_prompt_styles, ui_prompt_history, ui_prompt_analyzer, ui_js
 import modules.images
 
-from modules.ui_components import ToolButton
+from modules.ui_components import ToolButton, hidden
 from modules.ui_constants import paste_symbol, clear_prompt_symbol, restore_progress_symbol, prompt_history_symbol
 
 
@@ -90,7 +90,7 @@ class Toprow:
         with gr.Column(elem_id=self.ids.prompt_container, elem_classes=["prompt-container-compact"] if self.is_compact else [], scale=6):
             with gr.Row(elem_id=self.ids.prompt_row, elem_classes=["prompt-row"]):
                 self.prompt = gr.Textbox(label="Prompt", elem_id=self.ids.prompt, show_label=False, lines=3, placeholder="Prompt", elem_classes=["prompt"])
-                self.prompt_img = gr.File(label="", elem_id=self.ids.prompt_image, file_count="single", type="binary", visible=False)
+                self.prompt_img = hidden(gr.File, label="", elem_id=self.ids.prompt_image, file_count="single", type="binary")
 
             with gr.Row(elem_id=self.ids.neg_prompt_row, elem_classes=["prompt-row"]):
                 self.negative_prompt = gr.Textbox(label="Negative prompt", elem_id=self.ids.neg_prompt, show_label=False, lines=2, placeholder="Negative prompt", elem_classes=["prompt"])
@@ -136,16 +136,14 @@ class Toprow:
                 self.button_interrogate = ToolButton('📎', tooltip='Interrogate CLIP - use CLIP neural network to create a text describing the image, and put it into the prompt field', elem_id="interrogate")
                 self.button_deepbooru = ToolButton('📦', tooltip='Interrogate DeepBooru - use DeepBooru neural network to create a text describing the image, and put it into the prompt field', elem_id="deepbooru")
 
-            # Gradio 5 drops `visible=False` components from the DOM; this button is only a
-            # JS trigger target (restore progress), so keep it rendered but hidden.
-            self.restore_progress_button = ToolButton(value=restore_progress_symbol, elem_id=self.ids.restore_progress, visible="hidden", tooltip="Restore progress")
+            # JS trigger target for restoring the output panel from the browser's saved state.
+            self.restore_progress_button = hidden(ToolButton, value=restore_progress_symbol, elem_id=self.ids.restore_progress, tooltip="Restore progress")
 
-            # Gradio 5 drops `visible=False` components from the DOM; JS (tokenCounters.js,
-            # prompt-bracket-checker.js) and the hidden trigger buttons need these elements present.
-            self.token_counter = gr.HTML(value="<span>0/75</span>", elem_id=self.ids.token_counter, elem_classes=["token-counter"], visible="hidden")
-            self.token_button = gr.Button(visible="hidden", elem_id=self.ids.token_button, elem_classes=["token-button"])
-            self.negative_token_counter = gr.HTML(value="<span>0/75</span>", elem_id=self.ids.negative_token_counter, elem_classes=["token-counter"], visible="hidden")
-            self.negative_token_button = gr.Button(visible="hidden", elem_id=self.ids.negative_token_button, elem_classes=["token-button"])
+            # tokenCounters.js moves the counters next to the prompt and shows them per option.
+            self.token_counter = gr.HTML(value="<span>0/75</span>", elem_id=self.ids.token_counter, elem_classes=["token-counter"])
+            self.token_button = hidden(gr.Button, elem_id=self.ids.token_button)
+            self.negative_token_counter = gr.HTML(value="<span>0/75</span>", elem_id=self.ids.negative_token_counter, elem_classes=["token-counter"])
+            self.negative_token_button = hidden(gr.Button, elem_id=self.ids.negative_token_button)
 
             self.clear_prompt_button.click(
                 fn=lambda *x: x,

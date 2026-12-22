@@ -159,9 +159,6 @@ def extra_networks_close_popup_and_refresh_single_card(page_name, tabname, extra
 
 # --- prompt styles ---------------------------------------------------------
 
-def refresh_other_style_tabs(tabname):
-    return f"function(){{ refreshOtherStyleTabs({json.dumps(tabname)}); }}"
-
 
 def confirm_delete_style():
     return 'function(name, mainValue){ if(name == "") return ["", mainValue]; return confirm("Delete style " + name + "?") ? [name, mainValue] : ["", mainValue]; }'

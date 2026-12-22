@@ -12,6 +12,39 @@ class FormComponent:
 gr.Dropdown.get_expected_parent = FormComponent.get_expected_parent
 
 
+HIDDEN_CLASS = "hidden"
+
+# Layout containers accept `visible` as a bool, so `visible="hidden"` merely reads as truthy.
+# They are hidden with a class instead, which html/style.css maps to `display: none`.
+LAYOUT_CLASSES = (gr.Row, gr.Column, gr.Group)
+
+
+def hidden(component_cls, *args, **kwargs):
+    """Creates a component that JavaScript clicks or fills but the user never sees.
+
+    `visible="hidden"` keeps the component in the DOM, so `element.click()` still works on it,
+    while `visible=False` would remove it and leave the JavaScript targeting nothing.
+    """
+    if issubclass(component_cls, LAYOUT_CLASSES):
+        classes = kwargs.get("elem_classes")
+        if isinstance(classes, str):
+            classes = [classes]
+        kwargs["elem_classes"] = [*(classes or []), HIDDEN_CLASS]
+    else:
+        kwargs["visible"] = "hidden"
+    return component_cls(*args, **kwargs)
+
+
+def hidden_update(visible, component=None, **kwargs):
+    """An `gr.update` that shows or hides a component created with `hidden()`."""
+    if component is not None and isinstance(component, LAYOUT_CLASSES):
+        classes = [cls for cls in (component.elem_classes or []) if cls != HIDDEN_CLASS]
+        if not visible:
+            classes.append(HIDDEN_CLASS)
+        return gr.update(elem_classes=classes, **kwargs)
+    return gr.update(visible=True if visible else "hidden", **kwargs)
+
+
 class ToolButton(FormComponent, gr.Button):
     """Small button with single emoji as text, fits inside gradio forms"""
 
@@ -102,8 +135,8 @@ class InputAccordion(gr.Checkbox):
             self.accordion_id = f"input-accordion-{InputAccordion.global_index}"
             InputAccordion.global_index += 1
 
-        # Gradio 5 does not put `visible=False` components into the DOM; the checkbox's state
-        # and change hook still have to work, so render it with `visible="hidden"` instead.
+        # Gradio 5 drops `visible=False` components from the DOM; the checkbox that carries
+        # the accordion state still has to exist for inputAccordion.js, so keep it rendered.
         kwargs_checkbox = {
             **kwargs,
             "elem_id": f"{self.accordion_id}-checkbox",

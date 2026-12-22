@@ -9,7 +9,7 @@ from PIL import Image, PngImagePlugin  # noqa: F401
 from modules.call_queue import wrap_gradio_gpu_call, wrap_queued_call, wrap_gradio_call, wrap_gradio_call_no_job # noqa: F401
 
 from modules import gradio_extensons, sd_schedulers  # noqa: F401
-from modules import script_callbacks, ui_extensions, ui_common, ui_postprocessing, ui_loadsave, ui_settings, ui_checkpoint_merger, scripts, ui_generation_tab, ui_js, ui_pnginfo
+from modules import script_callbacks, ui_extensions, ui_common, ui_postprocessing, ui_loadsave, ui_settings, ui_checkpoint_merger, scripts, ui_generation_tab, ui_js, ui_pnginfo, ui_prompt_styles
 from modules.ui_common import create_refresh_button  # noqa: F401
 from modules.paths import script_path
 from modules.ui_gradio_extensions import reload_javascript
@@ -175,6 +175,8 @@ def create_ui():
 
                 if tab.elem_id not in ["extensions", "settings"]:
                     loadsave.add_block(tab.component, tab.elem_id)
+
+            ui_prompt_styles.setup_tab_switch_refresh(tabs)
 
             loadsave.add_component(f"webui/Tabs@{tabs.elem_id}", tabs)
 

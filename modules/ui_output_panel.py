@@ -8,7 +8,7 @@ import gradio as gr
 from modules import call_queue, shared, ui_common, ui_ids, ui_tempdir, util, ui_js
 import modules.scripts
 from modules import ui_output_files
-from modules.ui_components import ToolButton
+from modules.ui_components import ToolButton, hidden
 import modules.ui_paste_params as parameters_copypaste
 
 folder_symbol = '\U0001f4c2'  # 📂
@@ -91,7 +91,7 @@ def _wire_save_panel(tabname, res, save, save_zip):
 
         res.generation_info = gr.Textbox(visible=False, elem_id=ids.generation_info)
         if tabname == 'txt2img' or tabname == 'img2img':
-            generation_info_button = gr.Button(visible=False, elem_id=ids.generation_info_button)
+            generation_info_button = hidden(gr.Button, elem_id=ids.generation_info_button)
             generation_info_button.click(
                 fn=update_generation_info,
                 js=ui_js.generation_info(),

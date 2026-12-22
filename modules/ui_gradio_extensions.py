@@ -32,6 +32,8 @@ def javascript_html():
 
     if shared.cmd_opts.theme:
         head += f'<script type="text/javascript">set_theme(\"{shared.cmd_opts.theme}\");</script>\n'
+    else:
+        head += '<script type="text/javascript">set_theme("dark");</script>\n'
 
     return head
 
@@ -70,7 +72,11 @@ def reload_javascript():
     def template_response(*args, **kwargs):
         res = original(*args, **kwargs)
         res.body = res.body.replace(b'</head>', f'{js}<meta name="referrer" content="no-referrer"/></head>'.encode("utf8"))
-        res.body = res.body.replace(b'</body>', f'{css}</body>'.encode("utf8"))
+        body_theme_css = (
+            '<style>body.dark { background: var(--bg-dark); color: var(--col-dark); }'
+            'body:not(.dark) { background: var(--bg); color: var(--col); }</style>'
+        )
+        res.body = res.body.replace(b'</body>', f'{css}{body_theme_css}</body>'.encode("utf8"))
         res.init_headers()
         return res
 

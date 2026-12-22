@@ -4,18 +4,9 @@ div.gradio-image button[aria-label="Edit"] {
 }
 
 /* general gradio fixes */
-:root[lang], .dark {
-    --checkbox-label-gap: .25em .1em;
-    --section-header-text-size: 12pt;
-    --block-title-text-color: var(--neutral-300);
-    --block-background-fill: transparent;
-    --block-border-width: 0;
-    --input-border-width: 0;
-    --input-background-fill: color-mix(in srgb, var(--neutral-800) 80%, #000);
+.dark {
     --button-secondary-text-color: var(--neutral-400);
-    --body-text-color: var(--neutral-300);
     --tool-button-size: 2.5rem;
-    --font: Amazon Ember, Noto Sans;
 }
 
 * {outline: none}
@@ -1712,4 +1703,15 @@ option {
     font-size: .8rem;
     font-weight: 600;
     color: var(--body-text-color-subdued);
+}
+
+/* Gradio 5 renders visible="hidden" components without a hiding class on buttons */
+.gradio-button.token-button,
+#txt2img_token_button,
+#txt2img_negative_token_button,
+#img2img_token_button,
+#img2img_negative_token_button,
+#extras_token_button,
+#extras_negative_token_button {
+    display: none !important;
 }

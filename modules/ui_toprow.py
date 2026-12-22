@@ -143,9 +143,9 @@ class Toprow:
             # Gradio 5 drops `visible=False` components from the DOM; JS (tokenCounters.js,
             # prompt-bracket-checker.js) and the hidden trigger buttons need these elements present.
             self.token_counter = gr.HTML(value="<span>0/75</span>", elem_id=self.ids.token_counter, elem_classes=["token-counter"], visible="hidden")
-            self.token_button = gr.Button(visible="hidden", elem_id=self.ids.token_button)
+            self.token_button = gr.Button(visible="hidden", elem_id=self.ids.token_button, elem_classes=["token-button"])
             self.negative_token_counter = gr.HTML(value="<span>0/75</span>", elem_id=self.ids.negative_token_counter, elem_classes=["token-counter"], visible="hidden")
-            self.negative_token_button = gr.Button(visible="hidden", elem_id=self.ids.negative_token_button)
+            self.negative_token_button = gr.Button(visible="hidden", elem_id=self.ids.negative_token_button, elem_classes=["token-button"])
 
             self.clear_prompt_button.click(
                 fn=lambda *x: x,

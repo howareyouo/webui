@@ -19,29 +19,14 @@ gradio_hf_hub_themes = [
 
 
 def reload_gradio_theme(theme_name=None):
-    if not theme_name:
-        theme_name = shared.opts.gradio_theme
-
     default_theme_args = dict(
         font=["Noto Sans", "Source Sans Pro", 'ui-sans-serif', 'system-ui', 'sans-serif'],
         font_mono=['IBM Plex Mono', 'ui-monospace', 'Consolas', 'monospace'],
     )
 
-    if theme_name == "Default":
-        shared.gradio_theme = gr.themes.Default(**default_theme_args)
-    else:
-        try:
-            theme_cache_dir = os.path.join(script_path, 'tmp', 'gradio_themes')
-            theme_cache_path = os.path.join(theme_cache_dir, f'{theme_name.replace("/", "_")}.json')
-            if shared.opts.gradio_themes_cache and os.path.exists(theme_cache_path):
-                shared.gradio_theme = gr.themes.ThemeClass.load(theme_cache_path)
-            else:
-                os.makedirs(theme_cache_dir, exist_ok=True)
-                shared.gradio_theme = gr.themes.ThemeClass.from_hub(theme_name)
-                shared.gradio_theme.dump(theme_cache_path)
-        except Exception as e:
-            errors.display(e, "changing gradio theme")
-            shared.gradio_theme = gr.themes.Default(**default_theme_args)
+    # Gradio 5 default styling: legacy hub theme names (e.g. aliabid94/new-theme) were written
+    # for Gradio 3 and produce a light theme with dark inputs here, so always use Default.
+    shared.gradio_theme = gr.themes.Default(**default_theme_args)
 
     # append additional values gradio_theme
     shared.gradio_theme.sd_webui_modal_lightbox_toolbar_opacity = shared.opts.sd_webui_modal_lightbox_toolbar_opacity

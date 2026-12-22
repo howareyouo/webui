@@ -498,6 +498,60 @@ div.toprow-compact-tools{
     user-select: none;
 }
 
+/* Gradio 5 tabs: restore the Gradio 3 settings sidebar (search box + vertical tab list) */
+#settings > div.tab-wrapper.tab-nav{
+    float: left;
+    display: block;
+    margin-left: 0;
+    width: 18em;
+    position: relative;
+    padding-top: 56px;
+}
+#settings > div.tab-wrapper.tab-nav > .tab-container[role=tablist]{
+    display: none !important;
+}
+#settings > div.tab-wrapper.tab-nav > .overflow-menu{
+    display: none !important;
+}
+#settings > div.tab-wrapper.tab-nav > .visually-hidden{
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    clip: auto !important;
+    clip-path: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+}
+#settings > div.tab-wrapper.tab-nav > .visually-hidden button{
+    display: block;
+    border: none;
+    text-align: left;
+    white-space: initial;
+    padding: 4px;
+    width: 100%;
+}
+#settings > div.tab-wrapper.tab-nav > .visually-hidden button.selected{
+    color: var(--primary-500);
+    font-weight: bold;
+}
+#settings > .form.svelte-1vd8eap{
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 18em;
+    padding: 0;
+    margin: 0;
+    z-index: 5;
+    display: block;
+}
+#settings > .form.svelte-1vd8eap #settings_search{
+    width: 100%;
+    min-width: 0;
+}
+
 #settings_result{
     height: 1.4em;
     margin: 0 1.2em;

@@ -1729,3 +1729,74 @@ option {
 #extras_negative_token_button {
     display: none !important;
 }
+
+/* Align txt2img/img2img generation column spacing with Gradio 3 */
+#txt2img_settings, #img2img_settings {
+    gap: 2.8px 0 !important;
+}
+
+#txt2img_settings > .gradio-row,
+#img2img_settings > .gradio-row {
+    gap: 2.8px 16px;
+}
+
+#txt2img_settings > .checkboxes-row,
+#img2img_settings > .checkboxes-row,
+#txt2img_override_settings_row {
+    align-items: flex-start;
+}
+
+#txt2img_settings > .checkboxes-row:not(:has(*)),
+#img2img_settings > .checkboxes-row:not(:has(*)),
+#txt2img_override_settings_row:has(> .hidden-css),
+#txt2img_override_settings_row:not(:has(*)),
+#img2img_override_settings_row:not(:has(*)) {
+    flex: 0 0 0 !important;
+    height: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden;
+}
+
+
+/* Gradio 3-style: label sits above the input, compact height */
+#txt2img_seed label.block.container > span:first-child,
+#img2img_seed label.block.container > span:first-child,
+#txt2img_seed label.container > span:first-child {
+    display: block;
+    margin-bottom: 0;
+    line-height: 20px;
+}
+
+#txt2img_seed label.block.container > input,
+#img2img_seed label.block.container > input {
+    margin-top: 0;
+}
+
+#txt2img_seed_row .gradio-number,
+#img2img_seed_row .gradio-number {
+    min-height: 0;
+}
+
+#txt2img_seed_row .gradio-number input,
+#img2img_seed_row .gradio-number input {
+    padding-top: 8px;
+    padding-bottom: 8px;
+}
+
+#txt2img_seed_row .gradio-checkbox,
+#img2img_seed_row .gradio-checkbox {
+    margin-top: 0 !important;
+    align-self: center;
+}
+
+#txt2img_accordions > .gradio-accordion,
+#img2img_accordions > .gradio-accordion {
+    padding-bottom: 5px;
+}
+
+#txt2img_accordions .gradio-accordion .wrap,
+#img2img_accordions .gradio-accordion .wrap {
+    min-height: 0;
+}

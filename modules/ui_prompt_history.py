@@ -75,10 +75,11 @@ def toggle_pin_history_item(index: int):
 
 
 def create_prompt_history_ui(button):
+    # Gradio 5 drops `visible=False` components from the DOM, and `visible="hidden"` does
+    # not hide a layout container, so the dialog stays rendered and CSS hides it until the
+    # popup opens it (see .popup-dialog in html/style.css).
     with gr.Group(elem_id="txt2img_prompt_history_dialog", elem_classes="popup-dialog prompt-history-dialog") as dialog:
         history_content = gr.HTML(elem_id="txt2img_prompt_history_content", value=render_history(prompt_history.get_recent_entries()))
-
-    dialog.visible = False
 
     delete_index_input = gr.Number(visible=False, elem_id="prompt_history_delete_index")
     delete_trigger = gr.Button("delete", visible=False, elem_id="prompt_history_delete_btn")

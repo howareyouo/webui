@@ -13,22 +13,26 @@ var popupManager = (function () {
     }
 
     function open(elem) {
+        if (!elem) return
         if (!globalPopup) {
-            globalPopup = createElement('div', 'global-popup', {onclick: close}, $('.main'))
+            // Gradio 5 renders `<main class="fillable … app">`; the old `.main` class no longer exists.
+            var mount = $('.main') || document.querySelector('main') || document.body
+            globalPopup = createElement('div', 'global-popup', {onclick: close}, mount)
             createElement('div', 'global-popup-close', {onclick: close, title: 'Close'}, globalPopup)
             globalPopupBody = createElement('div', 'global-popup-inner', {
                 onclick: e => e.stopPropagation()
             }, globalPopup)
         }
         globalPopupBody.replaceChildren(elem)
+        if (getComputedStyle(elem).display === 'none') elem.style.display = 'flex'
         globalPopup.style.display = 'flex'
     }
 
     function openById(id) {
-        if (!storedPopupIds[id]) {
-            storedPopupIds[id] = _(id)
-        }
-        open(storedPopupIds[id])
+        var elem = _(id) || storedPopupIds[id]
+        if (!elem) return
+        storedPopupIds[id] = elem
+        open(elem)
     }
 
     return {open, openById, close}

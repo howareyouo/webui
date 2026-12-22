@@ -129,7 +129,9 @@ class UiPromptStyles:
             self.dropdown = gr.Dropdown(label="Styles", show_label=False, elem_id=f"{tabname}_styles", choices=shared.prompt_styles.get_style_names(), value=[], multiselect=True, tooltip="Select styles, then use the apply styles button to add them to the prompt.")
             edit_button = ui_components.ToolButton(value=styles_edit_symbol, elem_id=f"{tabname}_styles_edit_button", tooltip="Edit styles")
 
-        self.sync_refresh = gr.Button(visible=False, elem_id=f"sync_refresh_{tabname}_styles")
+        # Gradio 5 drops `visible=False` components from the DOM; promptStyles.js clicks these
+        # trigger buttons programmatically, so they must stay rendered but hidden.
+        self.sync_refresh = gr.Button(visible="hidden", elem_id=f"sync_refresh_{tabname}_styles")
 
         with gr.Group(elem_id=f"{tabname}_styles_dialog", elem_classes="popup-dialog") as styles_dialog:
             with gr.Row():
@@ -145,8 +147,10 @@ class UiPromptStyles:
                 self.neg_prompt = gr.Textbox(label="Negative prompt", show_label=True, elem_id=f"{tabname}_edit_style_neg_prompt", lines=3, elem_classes=["prompt"])
 
             with gr.Row():
-                self.save = gr.Button('Save', variant='primary', elem_id=f'{tabname}_edit_style_save', visible=False)
-                self.delete = gr.Button('Delete', variant='stop', elem_id=f'{tabname}_edit_style_delete', visible=False)
+                # Kept rendered but hidden: `select_style`/`save_style` return visible=True, which
+                # Gradio 5 can only apply to components that are still in the DOM.
+                self.save = gr.Button('Save', variant='primary', elem_id=f'{tabname}_edit_style_save', visible="hidden")
+                self.delete = gr.Button('Delete', variant='stop', elem_id=f'{tabname}_edit_style_delete', visible="hidden")
                 self.close = gr.Button('Close', variant='secondary', elem_id=f'{tabname}_edit_style_close')
 
         sync_js = sync_other_style_tabs_js(tabname)

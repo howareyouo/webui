@@ -1,4 +1,5 @@
 import gradio as gr
+from gradio.context import Context
 
 
 class FormComponent:
@@ -139,7 +140,7 @@ class InputAccordion(gr.Checkbox):
 
     global_index = 0
 
-    def __init__(self, value, **kwargs):
+    def __init__(self, value=True, **kwargs):
         self.accordion_id = kwargs.get('elem_id')
         if self.accordion_id is None:
             self.accordion_id = f"input-accordion-{InputAccordion.global_index}"
@@ -154,7 +155,10 @@ class InputAccordion(gr.Checkbox):
         }
         super().__init__(value, **kwargs_checkbox)
 
-        self.change(fn=None, js=ui_js.input_accordion_checked(self.accordion_id), inputs=[self])
+        # Gradio 5 rebuilds a component outside the Blocks context to turn `gr.update(...)`
+        # into a postprocessed value; event registration is only valid while building the UI.
+        if Context.block is not None:
+            self.change(fn=None, js=ui_js.input_accordion_checked(self.accordion_id), inputs=[self])
 
         kwargs_accordion = {
             **kwargs,

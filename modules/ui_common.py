@@ -44,9 +44,11 @@ def create_refresh_button(refresh_component, refresh_method, refreshed_args, ele
 
 
 def setup_dialog(button_show, dialog, *, button_close=None):
-    """Sets up the UI so that the dialog (gr.Box) is invisible, and is only shown when buttons_show is clicked, in a fullscreen modal window."""
+    """Sets up the UI so that the dialog (gr.Box) is hidden, and is only shown when buttons_show is clicked, in a fullscreen modal window."""
 
-    dialog.visible = False
+    # Gradio 5 drops `visible=False` components from the DOM, and `visible="hidden"` does not
+    # hide a layout container, so the dialog stays rendered and CSS hides it until the popup
+    # opens it (see .popup-dialog in html/style.css).
 
     button_show.click(
         fn=lambda: gr.update(visible=True),

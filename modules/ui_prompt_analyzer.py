@@ -131,10 +131,11 @@ def analyze(prompt, negative_prompt=""):
 
 def create_prompt_analyzer_ui(button, prompt_component, negative_prompt_component):
     """Dialog and the wiring that fills it on button click."""
+    # Gradio 5 drops `visible=False` components from the DOM, and `visible="hidden"` does
+    # not hide a layout container, so the dialog stays rendered and CSS hides it until the
+    # popup opens it (see .popup-dialog in html/style.css).
     with gr.Group(elem_id=DIALOG_ID, elem_classes="popup-dialog prompt-analyze-dialog") as dialog:
         output = gr.HTML(elem_id=OUTPUT_ID, value="")
-
-    dialog.visible = False
 
     button.click(
         fn=analyze,

@@ -1082,6 +1082,15 @@ div.block.gradio-box.edit-user-metadata {
     margin-top: 1.5em;
 }
 
+/* Gradio 5 keeps `visible=False` components out of the DOM and `visible="hidden"` does not
+   hide layout containers, so popup dialogs stay rendered and are hidden here. The doubled
+   class beats the component's own `div.svelte-…{display:flex}` rule; popup.js shows the
+   moved element with an inline display once it opens the modal. */
+.popup-dialog.popup-dialog,
+.edit-user-metadata.edit-user-metadata {
+    display: none;
+}
+
 div.block.gradio-box.popup-dialog, .popup-dialog {
     width: 56em;
     background: var(--body-background-fill);

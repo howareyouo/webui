@@ -470,19 +470,38 @@ div.toprow-compact-tools{
 }
 
 #settings{
-    display: block;
+    display: grid;
+    grid-template-columns: 18em minmax(0, 1fr);
+    gap: 0;
+    align-items: start;
+    width: 100%;
 }
 
 #settings > div{
     border: none;
-    margin-left: 18em;
     padding: 0 var(--spacing-xl);
 }
 
+/* Gradio 5 renders every tab panel with width:100%; combined with the old sidebar offset
+   (margin-left:18em) that pushed the panels past the tab container's right edge. Lay the
+   sidebar and the panels out as the container's two grid columns instead, so a panel's right
+   edge always coincides with the container's right edge. */
+#settings > .tab-wrapper{
+    grid-column: 1;
+    grid-row: 1;
+    height: auto;
+}
+
+#settings > .tabitem{
+    grid-column: 2;
+    width: auto;
+    min-width: 0;
+    padding-right: 0;
+    box-sizing: border-box;
+}
+
 #settings > div.tab-nav{
-    float: left;
     display: block;
-    margin-left: 0;
     width: 18em;
 }
 
@@ -508,15 +527,6 @@ div.toprow-compact-tools{
     user-select: none;
 }
 
-/* Gradio 5 tabs: restore the Gradio 3 settings sidebar (search box + vertical tab list) */
-#settings > div.tab-wrapper.tab-nav{
-    float: left;
-    display: block;
-    margin-left: 0;
-    width: 18em;
-    position: relative;
-    padding-top: 56px;
-}
 #settings > div.tab-wrapper.tab-nav > .tab-container[role=tablist]{
     display: none !important;
 }
@@ -547,24 +557,21 @@ div.toprow-compact-tools{
     color: var(--primary-500);
     font-weight: bold;
 }
-#settings > .form.svelte-1vd8eap{
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 18em;
-    padding: 0;
-    margin: 0;
-    z-index: 5;
-    display: block;
-}
-#settings > .form.svelte-1vd8eap #settings_search{
+#settings #settings_search{
     width: 100%;
     min-width: 0;
 }
 
 #settings_result{
-    height: 1.4em;
     margin: 0 1.2em;
+}
+/* Gradio 5 keeps the HTML block in the layout when its value is empty, reserving a strip of
+   vertical space; show it only once settings actually report something. */
+#settings_result:not(:has(.html-container .prose:not(:empty))){
+    display: none;
+}
+#settings_result:has(.html-container .prose:not(:empty)){
+    min-height: 1.4em;
 }
 
 table.popup-table{

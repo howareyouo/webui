@@ -35,3 +35,5 @@ notification.mp3
 /cache
 /training/datasets
 trace.json
+/gradio5_*.log
+/gradio5_*.pid

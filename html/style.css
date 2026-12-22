@@ -107,6 +107,20 @@ div.compact{
     width: 6em;
 }
 
+/* Gradio 3 slider layout: title on top-left, number box top-right, range below */
+.gradio-slider .head {
+    margin-bottom: 0;
+    align-items: flex-start;
+}
+.gradio-slider .head > label {
+    flex: 1 1 auto;
+}
+.gradio-slider .head > label > [data-testid="block-info"] {
+    font-size: var(--block-title-text-size) !important;
+    color: var(--neutral-500) !important;
+    margin-bottom: 0;
+}
+
 .block.gradio-checkbox {
     margin: .75em 1.5em 0 0;
 }

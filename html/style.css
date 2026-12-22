@@ -449,6 +449,15 @@ div.toprow-compact-tools{
 #quicksettings label span {
     display: none;
 }
+/* Gradio 5: containers carry .auto-margin (margin-left/right:auto), which centers each item;
+   tool buttons also get flex:1 1 0% from the row rule, so they stretch and push items apart */
+#quicksettings > div.auto-margin {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+}
+#quicksettings > button {
+    flex: 0 0 auto !important;
+}
 
 #settings{
     display: block;
@@ -1799,4 +1808,21 @@ option {
 #txt2img_accordions .gradio-accordion .wrap,
 #img2img_accordions .gradio-accordion .wrap {
     min-height: 0;
+}
+
+/* Gradio 5: stretch rows force every row to grow and share the column height; keep natural heights */
+#txt2img_settings,
+#img2img_settings {
+    align-self: flex-start !important;
+}
+
+#txt2img_accordions,
+#img2img_accordions {
+    flex: 0 0 auto !important;
+}
+
+/* Gradio 5: hide slider min/max labels (Gradio 3 showed only the number box) */
+.gradio-slider .min_value,
+.gradio-slider .max_value {
+    display: none !important;
 }

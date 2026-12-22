@@ -4,7 +4,7 @@
     "samples_filename_pattern": "[datetime<%y%m%d%H%M%S>].[model_name].[sampler]",
     "save_images_add_number": false,
     "save_images_replace_action": "Replace",
-    "grid_save": true,
+    "grid_save": false,
     "grid_format": "png",
     "grid_extended_filename": false,
     "grid_only_if_multiple": true,

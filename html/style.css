@@ -1884,6 +1884,18 @@ option {
     display: none !important;
 }
 
+/* Gradio 5: tab-nav uses justify-content: space-between, pushing trailing tool
+   buttons (e.g. civitai-helper ch-fetch) to the far right instead of after the tabs */
+#txt2img_extra_tabs > .tab-nav,
+#img2img_extra_tabs > .tab-nav {
+    justify-content: flex-start !important;
+}
+#txt2img_extra_tabs > .tab-nav > .tab-container.tab-nav,
+#img2img_extra_tabs > .tab-nav > .tab-container.tab-nav {
+    width: fit-content !important;
+    flex: 0 1 auto !important;
+}
+
 /* Gradio 5: slider blocks carry a .block border and clip the range thumb at 8px height */
 .gradio-slider.block {
     border: none !important;

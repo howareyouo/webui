@@ -449,6 +449,9 @@ div.toprow-compact-tools{
 #quicksettings label span {
     display: none;
 }
+#quicksettings [data-testid="block-info"] {
+    display: none;
+}
 /* Gradio 5: containers carry .auto-margin (margin-left/right:auto), which centers each item;
    tool buttons also get flex:1 1 0% from the row rule, so they stretch and push items apart */
 #quicksettings > div.auto-margin {

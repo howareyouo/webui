@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
-INSIGHTFACE_ROOT = str(Path(__file__).resolve().parents[2] / ".insightface")
+INSIGHTFACE_ROOT = str(Path(__file__).resolve().parents[2] / "models" / "insightface")
 
 
 def make_detector():

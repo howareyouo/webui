@@ -7,7 +7,13 @@
 var gallery = (function () {
     function all() {
         const content = getActiveTabContent()
-        const allGalleryButtons = content ? $$('.gradio-gallery .thumbnails .thumbnail-small', content) : []
+        if (!content) return []
+        // Gradio 5 renders result images as grid items; older versions used the
+        // thumbnails strip. Prefer the grid, fall back to the strip.
+        let allGalleryButtons = $$('.gradio-gallery .grid-container .thumbnail-item', content)
+        if (allGalleryButtons.length === 0) {
+            allGalleryButtons = $$('.gradio-gallery .thumbnails .thumbnail-item', content)
+        }
         const visibleGalleryButtons = []
         allGalleryButtons.forEach(function (elem) {
             if (elem.parentElement.offsetParent) {
@@ -24,11 +30,17 @@ var gallery = (function () {
 
     function selectedIndex(buttons) {
         buttons = buttons || all()
-        return buttons.findIndex(elem => elem.classList.contains('selected'))
+        if (buttons.length === 0) return -1
+        // Gradio 5 grid items may mark selection on the item container instead of
+        // the thumbnail button, and the class can lag the DOM insertion; the
+        // first image is the implicit current one, as in Gradio 3.
+        const index = buttons.findIndex(elem => elem.classList.contains('selected')
+            || elem.closest('.gallery-item')?.classList.contains('selected'))
+        return index === -1 ? 0 : index
     }
 
     function containerButtons(container) {
-        return gradioApp().querySelectorAll(`#${container} .thumbnail-item.thumbnail-small`)
+        return gradioApp().querySelectorAll(`#${container} .thumbnail-item`)
     }
 
     function selectedButtonId(container) {

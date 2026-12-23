@@ -152,7 +152,7 @@ def mount(tabname, outdir, toprow=None):
 
         with gr.Column(variant='panel', elem_id=ids.results_panel):
             with gr.Group(elem_id=ids.gallery_container):
-                res.gallery = gr.Gallery(label='Output', show_label=False, elem_id=ids.gallery, columns=4, preview=True, height=shared.opts.gallery_height or None)
+                res.gallery = gr.Gallery(label='Output', show_label=False, elem_id=ids.gallery, columns=4, preview=False, allow_preview=False, height=shared.opts.gallery_height or None)
 
             with gr.Row(elem_id=ids.image_buttons, elem_classes="image-buttons"):
                 open_folder_button, save, save_zip, buttons = _build_buttons(tabname, res)

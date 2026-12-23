@@ -1,8 +1,3 @@
-/* temporary fix to hide gradio crop tool until it's fixed https://github.com/gradio-app/gradio/issues/3810 */
-div.gradio-image button[aria-label="Edit"] {
-    display: none;
-}
-
 /* general gradio fixes */
 .dark {
     --button-secondary-text-color: var(--neutral-400);
@@ -17,6 +12,15 @@ div.gradio-image button[aria-label="Edit"] {
 
 div.gradio-container{
     max-width: unset !important;
+}
+/* Gradio 5 wraps the app in `main.fillable.app` with a 1280px max-width and centered margins;
+   the webui layout fills the whole window instead. */
+main.fillable.app {
+    max-width: none !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding-left: 16px !important;
+    padding-right: 16px !important;
 }
 
 [hidden], .hidden{
@@ -40,11 +44,6 @@ div.gradio-group, div.styler{
     border-width: 0 !important;
     background: none;
 }
-.gap.compact{
-    padding: 0;
-    gap: .2em 0;
-}
-
 div.compact{
     gap: 1em
 }
@@ -90,11 +89,6 @@ div.compact{
     flex-wrap: unset;
 }
 
-.gradio-dropdown .single-select{
-    white-space: nowrap;
-    overflow: hidden;
-}
-
 .gradio-dropdown .token-remove.remove-all{
     display: none;
 }
@@ -135,10 +129,6 @@ div.compact{
 .gradio-html div.wrap{
     height: 100%;
 }
-div.gradio-html.min{
-    min-height: 0;
-}
-
 .block.gradio-gallery{
     background: var(--input-background-fill);
     height: 812px;
@@ -204,18 +194,6 @@ button:active, .gradio-button:active, .custom-button:active {
     filter: brightness(.8);
 }
 
-.gradio-button.secondary-down{
-    background: var(--button-secondary-background-fill);
-    color: var(--button-secondary-text-color);
-}
-.gradio-button.secondary-down, .gradio-button.secondary-down:hover{
-    box-shadow: 1px 1px 1px rgba(0,0,0,.25) inset, 0px 0px 3px rgba(0,0,0,.15) inset;
-}
-.gradio-button.secondary-down:hover{
-    background: var(--button-secondary-background-fill-hover);
-    color: var(--button-secondary-text-color-hover);
-}
-
 div.block.gradio-accordion {
     border: 1px solid var(--block-border-color) !important;
     border-radius: 8px !important;
@@ -250,11 +228,6 @@ input[type="checkbox"].input-accordion-checkbox{
     box-shadow: 0 0 0 .3em rgba(192,192,192,.15), inset 0 0 .6em rgba(192,192,192,.075);
     border: 2px solid rgba(192,192,192,.4) !important;
     border-radius: .4em;
-}
-
-.block.token-counter.error span{
-    box-shadow: 0 0 .0 .3em rgba(255,0,0,.15), inset 0 0 .6em rgba(255,0,0,.075);
-    border: 2px solid rgba(255,0,0,.4) !important;
 }
 
 .block.token-counter div{
@@ -331,20 +304,18 @@ input[type="checkbox"].input-accordion-checkbox{
 .gradio-gallery .thumbnails img {
     object-fit: scale-down !important;
 }
+
+/* Gradio 5 output galleries are read-only: no upload affordance when empty and
+   no per-thumbnail delete control, matching the Gradio 3 look. */
+.gradio-gallery > button[aria-label="Click to upload or drop files"],
+.gradio-gallery .delete-button {
+    display: none !important;
+}
 #txt2img_actions_column, #img2img_actions_column {
     gap: .5em;
 }
 #txt2img_tools, #img2img_tools{
     gap: .4em;
-}
-
-.interrogate-col{
-    min-width: 0 !important;
-    max-width: fit-content;
-    gap: .5em;
-}
-.interrogate-col > button{
-    flex: 1;
 }
 
 .generate-box{
@@ -442,7 +413,7 @@ div.toprow-compact-tools{
     align-items: end
 }
 
-#quicksettings > div, #quicksettings > fieldset{
+#quicksettings > div{
     max-width: 36em;
     width: fit-content;
     flex: 0 1 fit-content;
@@ -609,9 +580,7 @@ table.popup-table .link{
 #settings .gradio-textbox,
 #settings .gradio-slider,
 #settings .gradio-number,
-#settings .gradio-dropdown,
-#settings .gradio-checkboxgroup,
-#settings .gradio-radio{
+#settings .gradio-dropdown{
     margin-top: .75em;
 }
 
@@ -707,10 +676,6 @@ table.popup-table .link{
 
 .progress-container{
     position: relative;
-}
-
-[id$=_results].mobile{
-    margin-top: 28px;
 }
 
 /* fullscreen popup (ie in Lora's (i) button) */
@@ -924,18 +889,9 @@ footer {
 
 /* extra networks UI */
 
-.extra-page > div.gap{
-    gap: 0;
-}
-
 .extra-networks > div.tab-nav{
     border-style: dashed;
     min-height: 39px;
-}
-
-.extra-networks-controls-div{
-    align-self: center;
-    margin-left: 1rem;
 }
 
 .extra-network-html .nocards{
@@ -959,10 +915,6 @@ footer {
     display: inline-flex
 }
 
-.extra-network-html .copy-path-button::before {
-    content: "⎘";
-}
-
 .extra-network-html .metadata-button::before{
     content: "🛈";
 }
@@ -983,10 +935,6 @@ footer {
 
 .card-button:hover{
     color: red;
-}
-
-.card-minimal .card-button {
-    font-size: 1rem;
 }
 
 .standalone-card-preview.card .preview{
@@ -1411,18 +1359,6 @@ div.accordions > div.input-accordion.input-accordion-open{
     grid-gap: .5em;
     margin-right: -20px;
 }
-/*
-.extra-network-html .extra-network-cards::-webkit-scrollbar {
-    background-color: transparent;
-    width: 16px;
-}
-
-.extra-network-html .extra-network-cards::-webkit-scrollbar-thumb {
-    background-color: var(--border-color-primary);
-    border: 4px solid var(--background-fill-primary);
-    border-radius: 16px;
-} */
-
 .extra-network-control {
     display: flex;
     align-items: center;
@@ -1452,10 +1388,6 @@ div.accordions > div.input-accordion.input-accordion-open{
     background-color: transparent;
     padding-left: 2em;
     line-height: 1;
-}
-
-.extra-network-control--search-text::placeholder {
-    color: var(--input-placeholder-color);
 }
 
 
@@ -1510,19 +1442,6 @@ option {
 
 .extra-network-control .extra-network-control-sort-dir[data-sortdir="Descending"] i {
     mask-image: url('data:image/svg+xml,<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><g><path d="M13 12H21M13 8H21M13 16H21M6 7V17M6 17L3 14M6 17L9 14" stroke="black" stroke-width="2"></path></g></svg>');
-}
-
-.extra-network-control .extra-network-control-enabled {
-    background-color: rgba(0, 0, 0, .1);
-    border-radius: 0.25rem;
-}
-
-.dark .extra-network-control .extra-network-control-enabled {
-    background-color: rgba(255, 255, 255, .15);
-}
-
-.extra-network-control .extra-network-control--enabled .extra-network-control--icon {
-    background-color: var(--button-secondary-text-color);
 }
 
 /* ==== REFRESH ICON ACTIONS ==== */

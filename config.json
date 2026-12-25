@@ -71,7 +71,7 @@
     "show_gradio_deprecation_warnings": true,
     "memmon_poll_rate": 8,
     "samples_log_stdout": false,
-    "multiple_tqdm": false,
+    "multiple_tqdm": true,
     "enable_upscale_progressbar": true,
     "print_hypernet_extra": false,
     "list_hidden_files": true,

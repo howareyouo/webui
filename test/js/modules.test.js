@@ -125,6 +125,18 @@ test('gallery exposes compatibility globals', () => {
     assert.strictEqual(typeof s.extract_image_from_gallery, 'function')
 })
 
+test('extract_image_from_gallery returns the gallery argument list', () => {
+    const img = { image: { path: '/tmp/a.png' }, caption: null }
+    const single = s.extract_image_from_gallery([img])
+    assert.strictEqual(Array.isArray(single), true)
+    assert.strictEqual(single.length, 1)
+    assert.strictEqual(single[0].length, 1)
+    assert.strictEqual(single[0][0].image.path, '/tmp/a.png')
+    const empty = s.extract_image_from_gallery([])
+    assert.strictEqual(empty.length, 1)
+    assert.strictEqual(empty[0], null)
+})
+
 test('uiTab.tabElemId builds element ids from a tab object', () => {
     assert.strictEqual(s.tabElemId({ id: 'tab_img2img' }, 'prompt'), 'img2img_prompt')
     assert.strictEqual(s.tabElemId({ id: 'tab_txt2img' }, 'seed'), 'txt2img_seed')

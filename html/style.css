@@ -131,7 +131,17 @@ div.compact{
 }
 .block.gradio-gallery{
     background: var(--input-background-fill);
-    height: 812px;
+    height: auto !important;
+}
+
+/* Output galleries grow with their images instead of scrolling inside Gradio's fixed-height wrap. */
+.gradio-gallery .grid-wrap {
+    overflow: visible !important;
+    max-height: none !important;
+}
+
+.gradio-gallery .grid-container {
+    height: auto !important;
 }
 
 .gradio-container .prose a, .gradio-container .prose a:visited{
@@ -295,13 +305,8 @@ input[type="checkbox"].input-accordion-checkbox{
     min-height: 3em;
 }
 
-@media screen and (min-width: 2500px) {
-    #txt2img_gallery, #img2img_gallery {
-        min-height: 768px;
-    }
-}
-
-.gradio-gallery .thumbnails img {
+.gradio-gallery .thumbnails img,
+.gradio-gallery .thumbnail-item img {
     object-fit: scale-down !important;
 }
 

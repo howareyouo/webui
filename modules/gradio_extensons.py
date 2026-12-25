@@ -155,6 +155,12 @@ def Block_get_config(self):
     return config
 
 
+def Slider_preprocess(self, payload):
+    if payload is None:
+        return self.minimum
+    return original_Slider_preprocess(self, payload)
+
+
 def Blocks_get_config_file(self, *args, **kwargs):
     config = original_Blocks_get_config_file(self, *args, **kwargs)
 
@@ -171,6 +177,7 @@ original_Component_init = patches.patch(__name__, obj=gr.components.Component, f
 original_Block_get_config = patches.patch(__name__, obj=gr.blocks.Block, field="get_config", replacement=Block_get_config)
 original_BlockContext_init = patches.patch(__name__, obj=gr.blocks.BlockContext, field="__init__", replacement=BlockContext_init)
 original_Blocks_get_config_file = patches.patch(__name__, obj=gr.blocks.Blocks, field="get_config_file", replacement=Blocks_get_config_file)
+original_Slider_preprocess = patches.patch(__name__, obj=gr.components.Slider, field="preprocess", replacement=Slider_preprocess)
 
 
 ui_tempdir.install_ui_tempdir_override()

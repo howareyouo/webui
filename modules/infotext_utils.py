@@ -2,8 +2,11 @@ from __future__ import annotations
 import base64
 import io
 import json
+import os
 import re
 import sys
+
+from PIL import Image
 
 from modules import shared, ui_tempdir, infotext_versions, images, prompt_parser, devices
 
@@ -51,11 +54,26 @@ def image_from_url_text(filedata):
         filename = filename.rsplit('?', 1)[0]
         return images.read(filename)
 
+    # Gradio 5 Gallery preprocess returns list[(media, caption)] where media
+    # is a filepath string (or a PIL image / ndarray).
+    if type(filedata) == list and filedata and type(filedata[0]) == tuple:
+        filedata = list(filedata[0])
+    elif type(filedata) == tuple:
+        filedata = list(filedata)
+
     if type(filedata) == list:
         if len(filedata) == 0:
             return None
 
         filedata = filedata[0]
+
+    if isinstance(filedata, Image.Image):
+        return filedata
+
+    if isinstance(filedata, str) and not filedata.startswith("data:"):
+        filename = filedata.rsplit('?', 1)[0]
+        if os.path.isfile(filename):
+            return images.read(filename)
 
     if filedata.startswith("data:image/png;base64,"):
         filedata = filedata[len("data:image/png;base64,"):]

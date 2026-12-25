@@ -49,7 +49,9 @@ def _open_folder(path, images=None, index=None):
 
     try:
         if 'Sub' in shared.opts.open_dir_button_choice:
-            image_dir = os.path.split(images[index]["name"].rsplit('?', 1)[0])[0]
+            item = images[index]
+            name = item[0] if isinstance(item, (tuple, list)) else item.get("name", "")
+            image_dir = os.path.split(name.rsplit('?', 1)[0])[0]
             if 'temp' in shared.opts.open_dir_button_choice or not ui_tempdir.is_gradio_temp_path(image_dir):
                 path = image_dir
     except Exception:

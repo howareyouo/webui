@@ -30,7 +30,14 @@ from modules.ui_api import setup_ui_api  # noqa: F401
 create_setting_component = ui_settings.create_setting_component
 
 warnings.filterwarnings("default" if opts.show_warnings else "ignore", category=UserWarning)
-warnings.filterwarnings("default" if opts.show_gradio_deprecation_warnings else "ignore", category=getattr(getattr(gr, "deprecation", None), "GradioDeprecationWarning", Warning))
+# Gradio 5 dropped its custom GradioDeprecationWarning class and emits plain DeprecationWarning.
+warnings.filterwarnings("default" if opts.show_gradio_deprecation_warnings else "ignore", category=DeprecationWarning)
+# Known Gradio 5.50 deprecations this repo cannot act on: Blocks.launch() has no theme parameter
+# until Gradio 6, and the 422 constant is deprecated in the starlette version Gradio uses.
+warnings.filterwarnings("ignore", message=r"The 'theme' parameter in the Blocks constructor will be removed.*", category=DeprecationWarning)
+warnings.filterwarnings("ignore", message=r"'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated.*", category=DeprecationWarning)
+# Gradio 5.50 warns on every gr.HTML(padding=True), even when padding is passed explicitly; keep the padding.
+warnings.filterwarnings("ignore", message=r"The default value of 'padding' in gr\.HTML will be changed.*", category=DeprecationWarning)
 
 # this is a fix for Windows users. Without it, javascript files will be served with text/html content-type and the browser will not show any UI
 mimetypes.init()

@@ -85,5 +85,9 @@ function selected_gallery_index_id(gallery_container) {
     return gallery.selectedButtonId(gallery_container)
 }
 function extract_image_from_gallery(g) {
-    return gallery.extractImage(g)
+    // The Gradio 5 frontend passes the js result straight to the backend as
+    // the argument list; the single gallery input is the first argument and
+    // GalleryData needs a list of items. An empty gallery yields null.
+    const items = gallery.extractImage(g)
+    return items[0] == null ? [null] : [[items[0]]]
 }

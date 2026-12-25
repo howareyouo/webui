@@ -1,6 +1,6 @@
 import inspect
 
-from pydantic import BaseModel, Field, create_model
+from pydantic import BaseModel, ConfigDict, Field, create_model
 from typing import Any, Optional, Literal
 from inflection import underscore
 from modules.processing import StableDiffusionProcessingTxt2Img, StableDiffusionProcessingImg2Img
@@ -37,8 +37,7 @@ class ModelDef(BaseModel):
 class _ApiModelBase(BaseModel):
     """Base for every generated API model: accept a field's real name as well as its alias."""
 
-    class Config:
-        allow_population_by_field_name = True
+    model_config = ConfigDict(populate_by_name=True)
 
 
 class PydanticModelGenerator:
@@ -99,8 +98,7 @@ class PydanticModelGenerator:
         fields = {
             d.field: (d.field_type, Field(default=d.field_value, alias=d.field_alias, exclude=d.field_exclude)) for d in self._model_def
         }
-        # pydantic 1.10 cannot take __config__=ConfigDict(...) here: ConfigDict is a plain dict there, and
-        # merge_field_infos dies with "metaclass conflict". A base class carries the same config on both versions.
+        # Keep the alias config on a base class: create_model forwards __base__ unchanged across pydantic versions.
         DynamicModel = create_model(self._model_name, __base__=_ApiModelBase, **fields)
         return DynamicModel
 

@@ -211,6 +211,13 @@ function restart_reload() {
 // will only visible on web page and not sent to python.
 function updateInput(el, val) {
     if (typeof el == "string") el = $(el)
+    if (el && el.type == "number") {
+        // Gradio 5 sliders send `null` for an empty number field, and
+        // Slider.preprocess then fails comparing None to the bounds.
+        let num = parseFloat(val)
+        if (!isFinite(num)) return
+        val = String(num)
+    }
     if (val != undefined) el.value = val
     let evt = new Event('input', { bubbles: true })
     Object.defineProperty(evt, 'target', { value: el })
@@ -255,8 +262,17 @@ function switchWidthHeight(tabname) {
     if (!width || !height) return [];
 
     var tmp = width.value;
+    var tmpH = height.value;
+    if (tmp === "" && tmpH !== "") {
+        updateInput(width, tmpH);
+        return [];
+    }
+    if (tmpH === "" && tmp !== "") {
+        updateInput(height, tmp);
+        return [];
+    }
 
-    updateInput(width, height.value);
+    updateInput(width, tmpH);
     updateInput(height, tmp);
     return [];
 }
